@@ -1,5 +1,6 @@
 <script lang="ts">
-  import {onMount} from 'svelte'
+  import {onMount,untrack} from 'svelte'
+  import {invitation,updateQueue,stopInvitation} from './invitation.svelte'
   import {t,ui,arrows,aimDayAction,initialize,applySettings,applyMix,show,press,start,connect,toggleMic} from './session.svelte'
   import {plannedSize,ready,setupError} from "./deck"
   import {count,openRoom,finished} from './match'
@@ -23,8 +24,14 @@
     return ()=>{
       document.removeEventListener('pointerlockchange',lockChanged)
       release()
+      stopInvitation()
       dispose?.()
     }
+  })
+  let queueReason=$derived(!lobby?'playing':s.roster.length>=count?'full':'')
+  $effect(()=>{
+    const reason=queueReason
+    untrack(()=>updateQueue(reason))
   })
   $effect(applySettings)
   $effect(applyMix)
@@ -193,6 +200,7 @@
             {t('Character')} · {s.names[s.id]}
           </button>
           {#if s.online&&!ui.hosting}<span>{s.names[0]} · {t('Host')}</span>{/if}
+          {#if ui.hosting&&invitation.waiting}<span>{t('Waiting room')} · {invitation.waiting}</span>{/if}
           {#if s.bots.length}<span>{t('Bots')} × {s.bots.length}</span>{/if}
         </div>
         {#if (ui.hosting||!s.online)&&(error||n>s.roster.length)}
@@ -202,9 +210,9 @@
       {#if ui.hosting||!s.online}
         <div id="controls">
           <div class="actions">
-            {#if ui.hosting&&s.roster.length<count}<button id="invite" aria-keyshortcuts="I" onclick={connect}>{t('Invite player')}</button>{/if}
+            {#if ui.hosting}<button id="invite" aria-keyshortcuts="I" onclick={connect}>{t('Invite player')}</button>{/if}
             <button id="setup" aria-keyshortcuts="F" onclick={()=>show('setup')}>{t('Game settings')}</button>
-            <button id="act" aria-keyshortcuts="E" class="gold" disabled={!ready(s.setup,s.humans.length)} onclick={begin}>{t('Start game')}</button>
+            <button id="act" aria-keyshortcuts="E" class="gold" disabled={invitation.seating||!ready(s.setup,s.humans.length)} onclick={begin}>{t(invitation.seating?'Connecting…':'Start game')}</button>
           </div>
         </div>
       {/if}

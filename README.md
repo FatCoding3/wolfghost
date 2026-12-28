@@ -50,10 +50,10 @@ Camera mode, automatic mouse look at match start, look sensitivity, vertical inv
 
 ## Play with friends
 
-1. Everyone opens the updated game with internet access. Older builds use separate room IDs. Use HTTPS or localhost for microphone access.
-2. Select **Host game → Invite player**. If prompted, enter the group password and select **Invite player**. The host checks TURN before showing the code. Share the six-character code privately with your group and keep the invitation window open.
-3. Guests select **Join game**, enter the code and the group password if prompted, then select **Connect**. Compare the request number with the guest and select **Accept** or **Decline**. Requests are handled one at a time.
-4. Close the invitation window when everyone has joined. This retires the code and keeps connected players in the lobby. Reopen it to create a fresh code. Use **Game settings (F)** to set the duration of each turn in seconds. The game counts all humans and bots in the lobby (5–16). Add bots explicitly if desired. Press **Start game** once ready. A disconnected guest leaves their seat in the lobby or is eliminated mid-match. Closing the host ends the room.
+1. Everyone opens the same published HTTPS version of the game.
+2. Select **Host game → Invite player**, enter the group password once and create the code. Anyone with this six-character code can join. Share it privately. Closing the invitation panel leaves the code active. Reopen it or check **Room** to view the same code.
+3. Guests select **Join game**, enter just the code and select **Connect**. They automatically join a free lobby seat. When the table is full or a match is underway, guests wait in order without receiving game data, audio or chat. Closing the waiting panel leaves the queue. Return to the lobby after a match or reduce the bot count to free seats.
+4. Use **Game settings (F)** to set the duration of each turn in seconds. The game counts all humans and bots in the lobby (5–16). Add bots explicitly if desired. Press **Start game** once ready. A disconnected guest leaves their seat in the lobby or is eliminated mid-match. Closing the host ends the room.
 5. Select **Mic off** to enable your microphone. **Settings → Sound** offers push-to-talk (hold M or the mic button), microphone disconnection and an optional host limit of four speakers per listener. Use headphones. A private microphone is muted when leaving the lovers, pack or ghost channel.
 
 Open **Game settings → Choose cards** to see every role and its ability. Click a card in **All cards** to add a copy. The **In deck** panel groups copies by role and shows the quantity on each stack. Click a stack to remove one copy. Select **Done → Apply**. Press **B** during play to review your own ability.
@@ -84,7 +84,7 @@ Bots do not talk. Press **S** to skip the current turn or withdraw your request.
 ## Limits
 
 - Use a trusted host. The host browser knows every role and mixes every microphone. The game filters messages and audio for each listener. This does not protect against a modified host.
-- Joining uses PeerJS Cloud for signaling. Both the temporary invitation channel and the game connection require TURN. Network restrictions or service outages can prevent new connections.
+- A Cloudflare Worker and a Durable Object per room handle invitations over HTTPS and WebSockets. WebRTC uses TURN only. The code has no fixed lifetime and stops working when the host socket disconnects. A lost invitation socket does not close established game links. Network restrictions or service outages can prevent new connections.
 - Keep the host tab active. Browser background throttling can interrupt audio or movement. There is no host migration or saved game.
 - The host uses one WebRTC connection per guest. State and chat are reliable. Head poses and speaker activity use an unordered channel at about 15 Hz. Browsers interpolate head turns locally. No camera is used.
 
@@ -100,22 +100,12 @@ Use Node 22.18+ or Node 24+ and run `npm ci`, `npm run dev`, `npm test` or `npm 
 
 Both sides automatically use TURN only, even on the same Wi-Fi. If no relay works, joining fails without falling back to a direct connection. This hides your IP from other players. Signaling and relay providers can still see your source IP. The host receives the game data and audio.
 
-Without `VITE_RELAY_URL`, the game tries only PeerJS's bundled TURN servers on port 3478. They may be unavailable. For deployment configure a private relay with multiple transports. Networks blocking PeerJS signaling or all TURN traffic cannot join.
+Online play requires `VITE_RELAY_URL` and access to the room Worker and Cloudflare TURN. Browser restrictions or networks blocking these services can prevent joining. Local HTML files have a null origin and are intended for offline practice.
 
-### Private group relay
+### Cloudflare setup
 
-For networks blocking UDP, configure Cloudflare TURN with TLS on TCP 443. This requires a Cloudflare account and may incur bandwidth charges. The Worker issues four-hour credentials. Plan for the invitation time and match to fit that window. Expired credentials are not renewed in play.
+Follow [the step-by-step setup guide in Vietnamese](relay/SETUP.md) to update the existing Worker from GitHub. For a new installation, create a [Cloudflare TURN key](https://developers.cloudflare.com/realtime/turn/generate-credentials/) and set the Worker secrets `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` and `GROUP_PASSWORD` (at least 24 random ASCII characters). Use a separate password. Configure the exact HTTPS origin without a path or trailing slash in `relay/wrangler.toml`. Keep all secrets out of GitHub and the browser build.
 
-1. Create a [Cloudflare TURN key](https://developers.cloudflare.com/realtime/turn/generate-credentials/). Set `GAME_ORIGIN` in `relay/wrangler.toml` to the exact HTTPS site origin without a path or trailing slash. Local HTML files have a null origin and cannot use the Worker.
-2. From `relay/`, run `npx wrangler login`, then use the following interactive prompts. Use a separate random group password, for example 32 random bytes encoded as hex. Never reuse a Wi-Fi or account password.
+The Worker uses a SQLite-backed Durable Object for each room and a rate limit of 30 requests per minute per IP per operation per Cloudflare location. Up to 64 guest signaling sockets can wait or negotiate in each room. Short-lived socket tickets are single-use. The host password protects room creation. Anyone with an active room code can join and receive temporary TURN credentials when a seat opens. Monitor usage separately because bandwidth charges may apply.
 
-```sh
-npx wrangler secret put TURN_KEY_ID
-npx wrangler secret put TURN_KEY_API_TOKEN
-npx wrangler secret put GROUP_PASSWORD
-npx wrangler deploy
-```
-
-3. Set the GitHub Actions repository variable `VITE_RELAY_URL` to the deployed HTTPS Worker URL ending in `/ice`, then run the Pages workflow. For a local build set the same variable in `.env.local`. Only the endpoint URL belongs in the build.
-4. Share the group password privately. When the endpoint is configured, both sides must enter it. A failed credential request stops the connection. The password controls relay access only. Keep the room code private and verify the guest tag separately before accepting. Rotate the password if shared outside the group. The Worker limits issuance to 30 requests per minute per IP per Cloudflare location. Monitor provider usage separately.
-5. Test with a host on Wi-Fi and guest on cellular, both using TURN only. In Chromium open `chrome://webrtc-internals` before joining and check that each selected local candidate is `relay`. Confirm lobby updates, chat and voice. A real relay test requires valid credentials and connectivity to the service.
+The host checks TURN before displaying the code. TURN credentials are issued for four hours and refreshed for new connections as needed. Existing game connections do not renew credentials or migrate to another host. A waiting guest retries unexpected socket loss twice. A failed in-game connection still follows the normal disconnect rules.

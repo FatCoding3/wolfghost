@@ -1,6 +1,4 @@
-import type {DataConnection} from 'peerjs'
-
-// The game link outlives the temporary PeerJS invitation channel.
+// The game link outlives the temporary invitation socket.
 export class Link {
   pc:RTCPeerConnection
   reliable:RTCDataChannel
@@ -34,36 +32,31 @@ export class Link {
   fast(data:Uint8Array<ArrayBuffer>){
     if(this.motion.readyState==='open'&&this.motion.bufferedAmount<4096)this.motion.send(data)
   }
-  async negotiate(channel:DataConnection,host:boolean,offer?:unknown){
+  private received=0
+  async signal(raw:unknown,host:boolean,send:(data:unknown)=>void){
     const pc=this.pc
-    // Send candidates as they arrive. The reliable invitation channel preserves
-    // order, and WebRTC queues addIceCandidate behind setRemoteDescription.
-    const accept=async (raw:unknown)=>{
+    if(++this.received>130)throw Error('Too many signals')
+    if(this.received===1){
       const desc=raw as RTCSessionDescriptionInit
       if(desc?.type!==(host?'answer':'offer')||typeof desc.sdp!=='string'||desc.sdp.length>65536)throw Error('Invalid description')
-      await pc.setRemoteDescription(desc)
+      await pc.setRemoteDescription({type:desc.type,sdp:desc.sdp})
+      if(!host)await this.negotiate(send)
+    }else{
+      const ice=raw as RTCIceCandidateInit
+      if(typeof ice?.candidate!=='string'||ice.candidate.length>4096||!/ typ relay( |$)/.test(ice.candidate))return
+      await pc.addIceCandidate(ice)
     }
-    let awaitingAnswer=host
-    let candidates=0
-    channel.on('data',raw=>{
-      if(awaitingAnswer){
-        awaitingAnswer=false
-        void accept(raw).catch(()=>this.close())
-      }else{
-        const ice=raw as RTCIceCandidateInit
-        if(++candidates>128||typeof ice?.candidate!=='string'||ice.candidate.length>4096)return
-        void pc.addIceCandidate(ice).catch(()=>{})
-      }
-    })
+  }
+  async negotiate(send:(data:unknown)=>void){
+    const pc=this.pc
     pc.onicecandidate=e=>{
-      if(e.candidate&&channel.open)channel.send(e.candidate.toJSON())
+      if(e.candidate?.type==='relay')send(e.candidate.toJSON())
     }
-    if(!host)await accept(offer)
     await pc.setLocalDescription()
     const {type,sdp}=pc.localDescription!
     const opus=sdp.match(/a=rtpmap:(\d+) opus\//i)?.[1]
     const stereo=opus?sdp.replace(new RegExp('a=fmtp:'+opus+' [^\\r\\n]+'),line=>line+';stereo=1;usedtx=1'):sdp
-    if(channel.open)await channel.send({type,sdp:stereo})
+    send({type,sdp:stereo})
   }
   close(){
     if(this.closed)return

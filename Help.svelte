@@ -26,11 +26,11 @@
       {/each}
       <section class="box">
         <h3>{t('Host game')} <kbd>H</kbd></h3>
-        <p>{t('Share the room code and approve each request. In Game settings, choose cards, add bots and set timers. Start with 5–16 players.')}</p>
+        <p>{t('Share the code privately. Anyone with it can join. In Game settings, choose cards, add bots and set timers. Start with 5–16 players.')}</p>
       </section>
       <section class="box">
         <h3>{t('Join game')} <kbd>J</kbd></h3>
-        <p>{t('Enter the six-character room code and wait for host approval.')}</p>
+        <p>{t('Enter the six-character code to join or wait for a seat.')}</p>
       </section>
       <p class="full"><kbd>D</kbd> {t('Check the deck to learn which roles are in play. You receive a private role card at the start.')}</p>
     </div>

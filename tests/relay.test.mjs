@@ -1,26 +1,18 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {defaultIce,privateIce} from '../ice.ts'
+import {privateIce} from '../ice.ts'
 import worker from '../relay/worker.mjs'
 
 const url='https://relay.example/ice'
 const env={
   GAME_ORIGIN:'https://game.example',GROUP_PASSWORD:'123456789012345678901234',
   TURN_KEY_ID:'key',TURN_KEY_API_TOKEN:'private-token',
-  REQUESTS:{limit:async()=>({success:true})}
+  ROOMS:{},REQUESTS:{limit:async()=>({success:true})}
 }
 function request(password=env.GROUP_PASSWORD,origin=env.GAME_ORIGIN){
   return new Request(url,{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+password}})
 }
 
-test('default ICE permits only TURN even if no relay is available',()=>{
-  const servers=[{urls:'stun:example.org'}]
-  assert.deepEqual(defaultIce(servers),{iceTransportPolicy:'relay',iceServers:[]})
-  servers.push({urls:['stun:example.org','turn:example.org'],username:'a',credential:'b'})
-  assert.deepEqual(defaultIce(servers),{iceTransportPolicy:'relay',iceServers:[
-    {urls:['turn:example.org'],username:'a',credential:'b'}
-  ]})
-})
 test('relay rejects unauthorized or throttled requests before contacting provider',async t=>{
   const upstream=t.mock.method(globalThis,'fetch',async()=>Response.error())
   assert.equal((await worker.fetch(request('bad'),env)).status,401)
@@ -36,15 +28,17 @@ test('worker only returns temporary credentials and handles provider failure',as
   assert.equal(res.headers.get('Cache-Control'),'no-store')
   assert.equal(res.headers.get('Access-Control-Allow-Origin'),env.GAME_ORIGIN)
   assert.deepEqual(await res.json(),temp)
+  assert.equal(upstream.mock.calls[0].arguments[1].redirect,'manual')
   assert.equal(JSON.parse(upstream.mock.calls[0].arguments[1].body).ttl,14400)
   upstream.mock.mockImplementation(async()=>Response.error())
   assert.equal((await worker.fetch(request(),env)).status,502)
 })
 test('private ICE uses HTTPS without redirects and provides UDP and TLS',async t=>{
-  const upstream=t.mock.method(globalThis,'fetch',async()=>Response.json({username:'u',credential:'p'}))
+  const upstream=t.mock.method(globalThis,'fetch',async()=>Response.json({username:'u',credential:'p',ticket:crypto.randomUUID(),code:'ABC234'}))
   await assert.rejects(privateIce('http://relay.example/ice','test'))
   assert.equal(upstream.mock.callCount(),0)
-  const config=await privateIce(url,'test')
+  const {config,socketURL}=await privateIce(url,'test',undefined,'create')
+  assert.equal(socketURL,'wss://relay.example/room')
   assert.equal(upstream.mock.calls[0].arguments[1].redirect,'error')
   assert.equal(config.iceTransportPolicy,'relay')
   const turn=config.iceServers[0]
@@ -52,17 +46,6 @@ test('private ICE uses HTTPS without redirects and provides UDP and TLS',async t
   assert.ok(turn.urls.some(u=>u.endsWith('transport=udp')))
   upstream.mock.mockImplementation(async()=>Response.json({}))
   await assert.rejects(privateIce(url,'test'))
-})
-test('dashboard cap requires opt-in and limits authenticated requests per instance',async t=>{
-  const upstream=t.mock.method(globalThis,'fetch',async()=>Response.json({iceServers:[{username:'u',credential:'p'}]}))
-  const settings={...env,REQUESTS:undefined}
-  assert.equal((await worker.fetch(request(),settings)).status,503)
-  settings.RATE_LIMIT_MODE='instance'
-  t.mock.method(Date,'now',()=>60000)
-  assert.equal((await worker.fetch(request('bad'),settings)).status,401)
-  for(let i=0;i<30;i++)assert.equal((await worker.fetch(request(),settings)).status,200)
-  assert.equal((await worker.fetch(request(),settings)).status,429)
-  assert.equal(upstream.mock.callCount(),30)
 })
 test('short group secrets report a configuration error before authentication',async t=>{
   const upstream=t.mock.method(globalThis,'fetch',async()=>Response.error())
@@ -72,4 +55,26 @@ test('short group secrets report a configuration error before authentication',as
     upstream.mock.mockImplementation(async()=>new Response(null,{status}))
     await assert.rejects(privateIce(url,'test'),{status})
   }
+})
+test('only hosts need the password, joining never hands out TURN credentials',async t=>{
+  const upstream=t.mock.method(globalThis,'fetch',async()=>Response.json({iceServers:[{username:'u',credential:'p'}]}))
+  const routes=[]
+  const settings={...env,ROOMS:{getByName:code=>({fetch:async path=>{
+    routes.push([code,path])
+    return new Response(crypto.randomUUID())
+  }})}}
+  const post=(body,password='')=>worker.fetch(new Request(url,{method:'POST',body,
+    headers:{Origin:env.GAME_ORIGIN,Authorization:'Bearer '+password}}),settings)
+  assert.equal((await post('create')).status,401)
+  assert.equal((await post('ABC123')).status,401)
+  assert.equal(routes.length,0)
+  const joined=await (await post('ABC234')).json()
+  assert.equal(joined.code,'ABC234')
+  assert.equal(joined.ticket.length,36)
+  assert.equal(joined.credential,undefined)
+  assert.equal(upstream.mock.callCount(),0)
+  const host=await (await post('create',env.GROUP_PASSWORD)).json()
+  assert.match(host.code,/^[A-HJ-NP-Z2-9]{6}$/)
+  assert.equal(host.username,'u')
+  assert.deepEqual(routes,[['ABC234','https://room/join'],[host.code,'https://room/create']])
 })

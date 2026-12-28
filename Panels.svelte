@@ -9,6 +9,7 @@
   import Help from './Help.svelte'
   import Profile from './Profile.svelte'
   import Settings from './Settings.svelte'
+  import {invitation} from './invitation.svelte'
   import Connection from './Connection.svelte'
   const titles={dayAction:'Holy water',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"Game settings",settings:'Settings',room:'Room',help:'How to play',disconnected:'Host disconnected',connect:'Connect'} as const
   let panel:HTMLDialogElement
@@ -91,6 +92,9 @@
         {/each}
         {#if s.bots.length}<span>{t('Bots')} × {s.bots.length}</span>{/if}
       </div>
+    {/if}
+    {#if ui.hosting&&invitation.status==='ready'}
+      <p>{t('Room code')} · <strong>{invitation.code}</strong> · {t('Waiting room')} · {invitation.waiting}</p>
     {/if}
     {#if ui.hosting&&finished(s.phase)}<button class="gold" onclick={()=>start(true)}>{t('Return to lobby')}</button>{/if}
     <div class="exit">

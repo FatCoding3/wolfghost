@@ -87,9 +87,11 @@ function buttonSound(e:MouseEvent){
   if(e.target instanceof Element&&e.target.closest('button'))sounds?.click()
 }
 export function closePanel(){
-  const link=pending
-  pending=undefined
-  link?.close()
+  if(!ui.hosting){
+    const link=pending
+    pending=undefined
+    link?.close()
+  }
   ui.panel=null;ui.confirmTarget=-1;ui.error=''
   press(false)
 }
@@ -321,12 +323,12 @@ export async function toggleMic(){
 }
 
 export function connect(){
-  if(pending||guest||(!ui.menu&&(!ui.hosting||game.phase!=='Lobby')))return
+  if(guest||(!ui.hosting&&(pending||!ui.menu)))return
   voice.unlock()
   show('connect')
 }
 export function createLink(config:RTCConfiguration,done:(success:boolean)=>void){
-  if(ui.panel!=='connect'||pending||guest)return
+  if((!ui.hosting&&ui.panel!=='connect')||pending||guest)return
   const host=ui.hosting
   const id=host?seats.find(i=>!game.roster.includes(i)):0
   if(id===undefined)return
