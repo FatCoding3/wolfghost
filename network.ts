@@ -11,7 +11,7 @@ export class Link {
   onmotion=(_frame:Uint8Array)=>{}
   closed=false
   constructor(config:RTCConfiguration,stream:MediaStream,remote:(s:MediaStream)=>void){
-    const pc=this.pc=new RTCPeerConnection(config)
+    const pc=this.pc=new RTCPeerConnection({...config,iceTransportPolicy:'relay'})
     this.reliable=pc.createDataChannel('room',{negotiated:true,id:0})
     this.motion=pc.createDataChannel('motion',{negotiated:true,id:2,ordered:false,maxRetransmits:0})
     this.motion.binaryType='arraybuffer'

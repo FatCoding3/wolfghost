@@ -1,15 +1,19 @@
 <script lang="ts">
   import {onMount} from 'svelte'
-  import {Peer,type DataConnection} from 'peerjs'
+  import {Peer,util,type DataConnection} from 'peerjs'
   import {count} from './match'
   import {roomCode,normalizeCode} from './room'
   import {t,ui,createLink,closePanel} from './session.svelte'
   import type {Link} from './network'
+  import {checkRelay,defaultIce,privateIce,RelayError} from './ice'
 
+  const endpoint=import.meta.env.VITE_RELAY_URL
   const host=ui.hosting
-  const prefix='wolfghost-v1-'
+  const prefix='wolfghost-v2-'
+  let password=$state('')
+  let request:AbortController|undefined
   let code=$state('')
-  let status=$state<'input'|'opening'|'ready'|'waiting'|'connecting'|'failed'>(host?'opening':'input')
+  let status=$state<'input'|'opening'|'ready'|'waiting'|'connecting'|'failed'>('input')
   let queue=$state.raw<DataConnection[]>([])
   let box=$state<HTMLInputElement>()
   let copied=$state('')
@@ -21,6 +25,8 @@
   const timers=new Map<DataConnection,number>()
 
   function dispose(){
+    request?.abort()
+    request=undefined
     const old=peer
     peer=undefined
     clearTimeout(timeout)
@@ -90,16 +96,39 @@
       }
     })
   }
-  function openRoom(){
+  async function openRoom(){
     dispose()
     copied='';ui.error=''
     code=host?roomCode():normalizeCode(code)
     if(!code)return
     status='opening'
+    const controller=request=new AbortController()
+    timeout=window.setTimeout(()=>controller.abort(),15000)
+    let config:RTCConfiguration
+    try{
+      config=endpoint?await privateIce(endpoint,password.trim(),controller.signal):defaultIce(util.defaultConfig.iceServers)
+      if(host)await checkRelay(config,controller.signal)
+    }catch(error){
+      if(request!==controller)return
+      status=host&&!endpoint?'failed':'input'
+      const http=error instanceof RelayError?error.status:0
+      ui.error=http===401?'Incorrect group password.':
+        http===503?'Relay configuration incomplete. Ask the administrator to check the Worker settings.':
+        http===429?'Too many requests. Try again in a minute.':
+        http===502?'TURN credentials unavailable. Ask the administrator to check the TURN key.':
+        'TURN unavailable. Check your network or configure a private relay.'
+      return
+    }finally{
+      if(request===controller){
+        clearTimeout(timeout)
+        request=undefined
+      }
+    }
+    if(controller.signal.aborted)return
     const suffix=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()
     tag=suffix.slice(-4)
     let client:Peer
-    try{client=peer=new Peer(host?prefix+code:'wolfghost-guest-'+suffix,{secure:true})}
+    try{client=peer=new Peer(host?prefix+code:'wolfghost-guest-'+suffix,{secure:true,config})}
     catch{return fail()}
     timeout=window.setTimeout(fail,20000)
     client.on('error',()=>{
@@ -128,17 +157,18 @@
     catch{box?.select();copied=t('Copy selected text manually')}
   }
   onMount(()=>{
-    if(host)openRoom()
+    if(host&&!endpoint)void openRoom()
     else box?.focus()
     return dispose
   })
 </script>
 <h2>{t(host?'Invite player':'Join game')}</h2>
+<p class="note">{t('TURN hides your IP from other players. If unavailable, the connection stops.')}</p>
 {#if status==='opening'}
   <p role="status">{t('Preparing connection…')}</p>
 {:else if status==='failed'}
-  <button onclick={openRoom}>{t('Try again')}</button>
-{:else if host}
+  <button onclick={()=>openRoom()}>{t('Try again')}</button>
+{:else if host&&status!=='input'}
   <label for="code">{t('Room code')}</label>
   <input id="code" bind:this={box} value={code} readonly onclick={()=>box?.select()}/>
   <button onclick={copy}>{copied||t('Copy code')}</button>
@@ -153,9 +183,15 @@
   {/if}
 {:else if status==='input'}
   <form onsubmit={e=>{e.preventDefault();openRoom()}}>
-    <label for="code">{t('Room code')}</label>
-    <input id="code" bind:this={box} bind:value={code} maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"/>
-    <button class="gold" disabled={!normalizeCode(code)}>{t('Connect')}</button>
+    {#if !host}
+      <label for="code">{t('Room code')}</label>
+      <input id="code" bind:this={box} bind:value={code} maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"/>
+    {/if}
+    {#if endpoint}
+      <label for="relay">{t('Group password for private relay')}</label>
+      <input id="relay" type="password" autocomplete="off" maxlength="128" required bind:value={password}/>
+    {/if}
+    <button class="gold" disabled={(!host&&!normalizeCode(code))||!!endpoint&&!password.trim()}>{t(host?'Invite player':'Connect')}</button>
   </form>
 {:else}
   <p role="status">{status==='waiting'?t('Waiting for host approval · #{name}',tag):t('Connecting…')}</p>

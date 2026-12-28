@@ -1,0 +1,11 @@
+name = "wolfghost-relay"
+main = "worker.mjs"
+compatibility_date = "2025-12-01"
+
+[vars]
+GAME_ORIGIN = "https://fatcoding3.github.io"
+
+[[ratelimits]]
+name = "REQUESTS"
+namespace_id = "7913"
+simple = { limit = 30, period = 60 }
