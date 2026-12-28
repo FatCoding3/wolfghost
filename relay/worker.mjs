@@ -9,9 +9,11 @@ export default {
   async fetch(request,env){
     const origin=request.headers.get('Origin')
     const path=new URL(request.url).pathname
-    const ready=!!(env.ROOMS&&env.REQUESTS&&env.GAME_ORIGIN&&env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN&&env.GROUP_PASSWORD?.length>=24)
+    const missing=['ROOMS','REQUESTS','GAME_ORIGIN','TURN_KEY_ID','TURN_KEY_API_TOKEN'].filter(name=>!env[name])
+    if(!(env.GROUP_PASSWORD?.length>=24))missing.push('GROUP_PASSWORD')
+    const ready=missing.length===0
     if(path==='/health'&&request.method==='GET'){
-      return Response.json({protocol:1,ready},{status:ready?200:503,headers:{'Cache-Control':'no-store'}})
+      return Response.json({protocol:1,ready,...(ready?{}:{missing})},{status:ready?200:503,headers:{'Cache-Control':'no-store'}})
     }
     if(!origin||origin!==env.GAME_ORIGIN)return new Response(null,{status:403})
     const headers={

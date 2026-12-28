@@ -87,3 +87,10 @@ test('both Cloudflare build roots deploy the same Worker and bindings',async()=>
   assert.ok(root.includes('main = "relay/worker.mjs"'))
   assert.equal(root.replace('relay/worker.mjs','worker.mjs'),relay)
 })
+test('health reports only missing configuration names, never credentials',async()=>{
+  const check=settings=>worker.fetch(new Request('https://relay.example/health'),settings)
+  assert.deepEqual(await (await check(env)).json(),{protocol:1,ready:true})
+  const failure=await check({...env,TURN_KEY_ID:undefined,GROUP_PASSWORD:'short'})
+  assert.equal(failure.status,503)
+  assert.deepEqual(await failure.json(),{protocol:1,ready:false,missing:['TURN_KEY_ID','GROUP_PASSWORD']})
+})
