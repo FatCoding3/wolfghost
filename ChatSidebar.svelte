@@ -3,6 +3,7 @@
   import {chatLine} from './i18n'
   import {t,ui,chat} from './session.svelte'
 
+  let {byKey}:{byKey:boolean}=$props()
   let log:HTMLDivElement
   let say:HTMLInputElement
   let text=$state('')
@@ -16,7 +17,8 @@
   }))
 
   onMount(()=>{
-    if(matchMedia('(pointer:fine)').matches)say.focus()
+    if(byKey)document.getElementById('chat')?.focus()
+    else if(matchMedia('(pointer:fine)').matches)say.focus()
   })
   $effect(()=>{
     if(ui.messages.length&&follow)log.scrollTop=log.scrollHeight
@@ -35,7 +37,7 @@
   <div class="top">
     <h2 id="chat-title">{t('Chat')}</h2>
     <span>{t(ui.watch?(ui.watch.lobby?'Everyone':'Waiting room'):s.channel)}</span>
-    <button aria-label={t('Close')} onclick={()=>ui.chatOpen=false}>×</button>
+    <button class="close" aria-label={t('Close')} onclick={()=>ui.chatOpen=false}>×</button>
   </div>
   <div id="log" role="log" bind:this={log}
     onscroll={()=>follow=log.scrollHeight-log.scrollTop-log.clientHeight<32}>
@@ -47,7 +49,7 @@
   </div>
   <form onsubmit={send}>
     <input id="say" bind:this={say} bind:value={text} maxlength="200" autocomplete="off" disabled={!allowed}
-      placeholder={allowed?t('Message'):t('Chat paused')} aria-label={t('Message')}/>
+      placeholder={allowed?t(byKey?'Press Enter to type':'Message'):t('Chat paused')} onfocus={()=>byKey=false} aria-label={t('Message')}/>
     <button class="gold" disabled={!allowed||!text.trim()}>{t('Send')}</button>
   </form>
 </aside>
@@ -61,7 +63,7 @@
   .top{border-bottom:1px solid #ffffff1c}
   h2{font-size:21px;margin:0}
   span{font-size:12px;color:#ffda9d}
-  .top button{padding:0;width:36px;height:36px;margin-left:auto;font-size:20px;flex:none}
+  .top button{margin-left:auto}
   #log{overflow:auto;overscroll-behavior:contain;padding:0 14px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
   p{margin:10px 0}
   b{color:#ffda9d}

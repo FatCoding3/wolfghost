@@ -14,7 +14,7 @@
   let error=$derived(!validProfile(draft)?t('Use 1–16 letters, digits, spaces, - or _.'):
     !home&&(ui.view.roster.some(i=>i!==id&&sameName(ui.view.names[i],draft.name))||ui.outside.some(p=>sameName(p.name,draft.name)))?t('Name already in use'):'')
   let preview:HTMLCanvasElement
-  const icons:HTMLCanvasElement[]=[]
+  let icons=$state<HTMLCanvasElement[]>([])
   let studio=$state.raw<ReturnType<typeof portraitStudio>>()
   onMount(()=>{
     const renderer=portraitStudio()
@@ -76,9 +76,8 @@
   .animals button,.colors button{aspect-ratio:1;padding:0;min-width:0;width:100%}
   .animals button{background:#0b1527}
   .colors button{border-radius:50%;color:#fff;font-size:18px;text-shadow:0 1px 3px #232037}
-  [aria-pressed=true]{outline:2px solid #ffda9d;outline-offset:1px}
+  [aria-pressed=true]{box-shadow:0 0 0 2px #ffda9d}
   .buttons{margin-top:18px;display:flex;justify-content:flex-end;gap:10px}
-  .buttons button{min-width:100px}
   @media(max-width:580px){
     :global(dialog:has(.profile)){padding:14px}
     h2{font-size:23px;margin:0 0 10px}
@@ -86,6 +85,7 @@
     .portrait{flex-direction:row;margin-bottom:8px}
     .portrait canvas{width:min(16dvh,128px)}
     .buttons button{flex:1}
+    .colors{gap:6px}
     .colors button{max-width:38px;justify-self:center}
   }
 </style>

@@ -6,19 +6,21 @@ Open **dist/Wolfghost.html** in a desktop browser with WebGL 2 and select **Prac
 
 Chọn **Cài đặt → Ngôn ngữ → Tiếng Việt**. Mỗi người có thể chọn ngôn ngữ riêng. Trò chơi giữ nguyên tên người chơi và nội dung tin nhắn.
 
-Chọn **Cài đặt (G) → Âm thanh** để chỉnh âm lượng tổng, nhạc nền, môi trường, hiệu ứng game, giao diện, giọng nói chung, người sống, hồn ma và mic. Trong **Chế độ mic**, chọn **Bật / tắt** để nhấn **M** một lần hoặc **Giữ để nói** để chỉ phát khi giữ **M**. Nút mic trên màn hình hoạt động tương tự. Hai mức Người sống và Hồn ma chỉ áp dụng khi bạn là hồn ma. Âm lượng tổng chỉ điều chỉnh những gì bạn nghe. Chọn **Cài đặt → Từng người** để chỉnh âm lượng hay tắt tiếng từng người. Các mức riêng này hết hiệu lực khi người đó rời phòng.
+Chọn **Cài đặt → Âm thanh** để chỉnh âm lượng tổng, nhạc nền, môi trường, hiệu ứng game, giao diện, giọng nói chung, người sống, hồn ma và mic. Trong **Chế độ mic**, chọn **Bật / tắt** để nhấn **M** một lần hoặc **Giữ để nói** để chỉ phát khi giữ **M**. Nút mic trên màn hình hoạt động tương tự. Hai mức Người sống và Hồn ma chỉ áp dụng khi bạn là hồn ma. Âm lượng tổng chỉ điều chỉnh những gì bạn nghe. Chọn **Cài đặt → Từng người** để chỉnh âm lượng hay tắt tiếng từng người. Các mức riêng này hết hiệu lực khi người đó rời phòng.
 
 Ở màn hình chính, nhấn vào nhân vật hoặc nút bút chì cạnh tên. Tên mặc định là **No name**. Trình duyệt lưu tên, nhân vật và màu áo trên thiết bị này. Nếu trùng tên khi vào phòng, game thêm số tạm thời trong phòng đó.
 
-Trong sảnh chơi, nhấn **tên của bạn (P)** để đổi tên, chọn một trong 16 con vật và 16 màu áo. Nhấn **Áp dụng** để cả phòng thấy thay đổi. Tên phải khác những người chơi và bot trong phòng. Lựa chọn được giữ khi chơi lại trong cùng phòng.
+Trong sảnh chơi, nhấn **tên của bạn** có hình bút chì trên đầu nhân vật (góc dưới bên trái ở góc nhìn thứ nhất) để đổi tên, chọn một trong 16 con vật và 16 màu áo. Nhấn **Áp dụng** để cả phòng thấy thay đổi. Tên phải khác những người chơi và bot trong phòng. Lựa chọn được giữ khi chơi lại trong cùng phòng.
 
-Trong sảnh chơi, chủ phòng nhấn **Cài đặt ván (F)** cạnh **Bắt đầu** để chọn bộ bài và chỉnh thời gian từng lượt theo giây. Số người chơi được tính theo người thật và bot trong phòng (5–16). Phòng mới có 0 bot. Chủ phòng tự thêm bot nếu muốn. **Gợi ý bộ bài** điều chỉnh bộ bài theo số người. Khi chỉnh tay, hãy chia đúng một thẻ cho mỗi người và nhấn **Áp dụng**.
+Trong sảnh chơi, chủ phòng nhấn **Cài đặt ván** cạnh **Bắt đầu** để chọn bộ bài và chỉnh thời gian từng lượt theo giây. Số người chơi được tính theo người thật và bot trong phòng (5–16). Phòng mới có 0 bot. Chủ phòng tự thêm bot nếu muốn. **Gợi ý bộ bài** điều chỉnh bộ bài theo số người. Khi chỉnh tay, hãy chia đúng một thẻ cho mỗi người và nhấn **Áp dụng**.
 
 Mọi người có thể nhấn **Bộ bài (D)** trong sảnh chơi và trong ván để xem số lượng, phe và kỹ năng của các vai đã chọn.
 
 Trong phòng chờ, chọn **Toàn cảnh** để quan sát cả bàn hoặc chọn tên nhân vật rồi nhấn nút đổi góc nhìn. Nhấn **C** để đổi giữa hai góc nhìn. Ban đêm vẫn thấy mọi nhân vật cử động. Trước ván, phòng chờ và bàn chơi dùng chung chat và mic. Trong ván, phòng chờ trò chuyện riêng.
 
-Vào **Cài đặt ván → Chọn bài** để xem phe và kỹ năng của từng thẻ. Nhấn vào thẻ trong **Tất cả thẻ** để thêm một bản. Trong **Đã chọn**, các lá trùng vai được xếp thành một chồng. Số ở góc trên bên phải cho biết số lá còn lại. Nhấn vào chồng để bỏ một lá. Nhấn **Xong → Áp dụng** để lưu. Trong ván, nhấn **B** để đọc lại kỹ năng của mình.
+Vào **Cài đặt ván → Chọn bài** để xem phe và kỹ năng của từng thẻ. Nhấn vào thẻ trong **Tất cả thẻ** để thêm một bản. Trong **Đã chọn**, các lá trùng vai được xếp thành một chồng. Số ở góc trên bên phải cho biết số lá còn lại. Nhấn vào chồng để bỏ một lá. Nhấn **Xong → Áp dụng** để lưu.
+
+Khi lá bài lật mở, hãy đọc kỹ năng và nhấn **Sẵn sàng**. Đêm đầu tiên bắt đầu khi tất cả người chơi thật đã sẵn sàng. Trong ván, nhấn lá bài ở góc dưới bên trái để xem lại kỹ năng và thông tin riêng. Đồng hồ vẫn chạy khi bạn xem lại bài.
 
 Nhấn **Bỏ qua (S)** trong lượt đêm, thảo luận hoặc đề cử. Nhấn lại để rút ý kiến. Nhãn **Đã bỏ qua** hiện trên đầu người chơi cho cả phòng vào ban ngày và chỉ cho người cùng nhóm vào ban đêm. Khi tất cả người thật còn quyền hành động hoặc phát biểu trong lượt đồng ý, trò chơi xử lý lượt như khi hết giờ và giữ các lựa chọn đã xác nhận. Không thể bỏ qua lượt bình chọn. Không tính bot. Hồn ma chỉ được tính trong lượt đêm chung khi còn Thầy đồng sống.
 
@@ -38,7 +40,7 @@ English is the default. Use **Settings → Language** to switch languages. Your 
 
 Click your character or the pencil next to your name on the home screen to save your name, avatar and outfit color in this browser. A temporary number distinguishes duplicate names when joining a room.
 
-Select **your name (P)** in the lobby to choose a unique name, one of 16 animal avatars and one of 16 outfit colors. Select **Apply** to share the changes with the room. Your character carries over to rematches in the same room.
+In the lobby, select **your name** beside the pencil above your character (bottom left in first person) to choose a unique name, one of 16 animal avatars and one of 16 outfit colors. Select **Apply** to share the changes with the room. Your character carries over to rematches in the same room.
 
 Press **D** or select **Deck** in the lobby or during play to see the current role cards, counts, teams and abilities. Use the sliders icon in the upper right to change settings. First person is the default. Press **C** in the lobby or match to cycle through first person, centered third person and a front view facing your avatar. Both external views share a distance setting. Scroll the wheel or use **Settings → Camera distance** to choose Near, Medium (default), Far, Farther, Distant or Panoramic. The title screen has its own camera. Use **L** to toggle mouse look in a match. When on, the cursor is hidden and moving the mouse turns your head. When off, hover to highlight the nearest eligible player or hold the left mouse button and drag to turn. Closing a panel restores the previous mouse mode. **Esc** releases the cursor. Click **Mouse look** or press **L** to resume. Guests may need to do this when a host starts a match. Browsers that block pointer lock can use dragging instead. Touch controls still use swipes.
 
@@ -46,9 +48,10 @@ Press **D** or select **Deck** in the lobby or during play to see the current ro
 - **↑** nods and **↓** shakes your head. Tap the same arrow faster to speed up. A pause or direction change resets the pace. Gestures leave the camera and target steady. At night, you and members of your active lovers, pack or ghost channel retain normal colors and movement. Other living players appear as still silhouettes. Ghosts remain luminous. Ghosts follow the same visibility rules and can talk privately day and night. Ghosts can also hear living speakers during the day. At night they hear only their group, including Mediums during the shared night turn. Silent players move locally.
 - Left-click during discussion to point at the current target. Click again on the same target to lower your hand. Only group members see this at night. Nominations and individual yes/no votes are public.
 - Left-click or press **E** to select a nomination or night action, then confirm or cancel. The hand points immediately and lowers on cancellation. Vote in the ballot window for each nominee.
-- **G** opens settings, **K** opens help, and **B** opens the room menu.
-- **T** opens multiplayer chat, **M** toggles the mic or activates it while held, depending on the selected microphone mode.
-- Hover or focus a control on desktop to see its keyboard shortcut.
+- **T** opens or closes multiplayer chat. Press **Enter** or click the message field to type. While typing, **Esc** closes chat.
+- **M** toggles the mic or activates it while held, depending on the selected microphone mode.
+- In the lobby and during a match, press **G** for settings or **K** for help. Press the same key again to close the panel. This also works for **D** (deck), **E** (ballot or selection) and **H** (day action). Closing a prompt cancels the pending action.
+- Buttons with gameplay shortcuts always show the key.
 
 Camera mode, automatic mouse look at match start, look sensitivity, vertical inversion, player names, reduced resolution and the nine levels under **Settings → Sound** are saved locally when browser storage is available. Living and ghost voice levels apply only when you are a ghost. Master volume only affects what you hear. Microphone volume adjusts the signal you send. Music, ambience, game cues and button sounds are generated locally with Web Audio after your first interaction.
 
@@ -58,11 +61,13 @@ Camera mode, automatic mouse look at match start, look sensitivity, vertical inv
 
 1. Everyone opens the same published HTTPS version of the game.
 2. Select **Host game → Invite player**, enter the group password once and create the code. Anyone with this six-character code can join. Share it privately. Closing the invitation panel leaves the code active. Reopen it or check **Room** to view the same code.
-3. Guests select **Join game**, enter just the code and select **Connect**. They automatically join a free lobby seat. If the table is full or a match is underway, guests enter the waiting room and take a seat when one opens in the lobby. Choose **Cancel queue** to opt out. Guests can also select **Enter waiting room** when joining or from **Room (B)** at the table. Leaving an active match forfeits the seat for that match.
-4. Use **Game settings (F)** to set the duration of each turn in seconds. The game counts all humans and bots in the lobby (5–16). Add bots explicitly if desired. Press **Start game** once ready. A disconnected guest leaves their seat in the lobby or is eliminated mid-match. Closing the host ends the room.
+3. Guests select **Join game**, enter just the code and select **Connect**. They automatically join a free lobby seat. If the table is full or a match is underway, guests enter the waiting room and take a seat when one opens in the lobby. Choose **Cancel queue** to opt out. Guests can also select **Enter waiting room** when joining or from **Settings → Room** at the table. Leaving an active match forfeits the seat for that match.
+4. Use **Game settings** to set the duration of each turn in seconds. The game counts all humans and bots in the lobby (5–16). Add bots explicitly if desired. Press **Start game** once ready. A disconnected guest leaves their seat in the lobby or is eliminated mid-match. Closing the host ends the room.
 5. Select **Mic off** to enable your microphone. **Settings → Sound** offers push-to-talk (hold M or the mic button), microphone disconnection and an optional host limit of four speakers per listener. Use headphones. A private microphone is muted when leaving the lovers, pack or ghost channel.
 
-Open **Game settings → Choose cards** to see every role and its ability. Click a card in **All cards** to add a copy. The **In deck** panel groups copies by role and shows the quantity on each stack. Click a stack to remove one copy. Select **Done → Apply**. Press **B** during play to review your own ability.
+Open **Game settings → Choose cards** to see every role and its ability. Click a card in **All cards** to add a copy. The **In deck** panel groups copies by role and shows the quantity on each stack. Click a stack to remove one copy. Select **Done → Apply**.
+
+When your card turns over, read your ability and select **Ready**. The first night starts once all human players are ready. Select your card at the bottom left to review your ability and private information. The timer keeps running during review.
 
 The waiting room and table share chat and voice in the lobby. During a match the waiting room has its own chat and voice until the host returns to the lobby. Spectators can orbit the table in **Overview**, or select a character and click the view switch or press **C** to change sides. Head movements and gestures remain visible at night. Roles, votes and action targets stay at the table. The host browser routes messages and mixes voice, so privacy depends on trusting the host.
 

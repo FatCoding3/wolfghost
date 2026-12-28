@@ -24,7 +24,7 @@
     </svg>
     {#if ui.settings.pushToTalk||ui.mic.enabled}<span>{mic}</span>{/if}
   </button>
-  <button id="chat" aria-label={chat} title={chat+' (T)'} aria-keyshortcuts="T" aria-expanded={ui.chatOpen} aria-controls="chat-sidebar" onclick={toggleChat}>
+  <button id="chat" aria-label={chat} title={chat+' (T)'} aria-keyshortcuts="T" aria-expanded={ui.chatOpen} aria-controls="chat-sidebar" onclick={()=>toggleChat()}>
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-6 4v-4a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3Z M8 9h8M8 13h5"/>
     </svg>
@@ -33,9 +33,9 @@
 </div>
 <style>
   .tools button{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:9px;border-radius:22px}
-  svg{width:21px;margin:0;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+  svg{color:inherit;width:21px;margin:0;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
   .slash{stroke:#ffa78a;stroke-width:2.4}
-  b{position:absolute;top:-6px;right:-4px;background:#ffce81;color:#281e1e;border-radius:20px;font:700 12px system-ui;padding:2px 6px}
+  b{position:absolute;bottom:-6px;right:-4px;background:#ffce81;color:#281e1e;border-radius:20px;font:700 12px system-ui;padding:2px 6px}
   #mic.live{color:#c1ffdb;background:#12393b;border-color:#84d9b6}
   #chat[aria-expanded=true]{border-color:#ffcf85;color:#ffcf85}
   @media(max-width:480px){#mic span{font-size:11px;max-width:62px}}

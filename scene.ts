@@ -972,6 +972,7 @@ function landscape(scene:T.Scene,treePlane:T.Plane){
     return blend
   }
 }
+export type LobbyName={button:HTMLButtonElement,top:number,bottom:number}
 export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
   const controller=new AbortController()
   const listen={signal:controller.signal}
@@ -1097,7 +1098,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         layout=undefined
       }
     },
-    render(ms:number,v:View,yaws:number[],pitches:number[],speechLevels:Uint8Array,menu:boolean,preview=-1,follow:number|null=null,showFront=false){
+    render(ms:number,v:View,yaws:number[],pitches:number[],speechLevels:Uint8Array,menu:boolean,preview=-1,follow:number|null=null,showFront=false,lobbyName?:LobbyName){
       const dt=Math.min(.06,(ms-prev)*.001),t=ms*.001
       prev=ms
       if(snapped>=0&&!selectable(v,snapped))snapped=-1
@@ -1200,6 +1201,23 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         cam.lookAt(focus)
       }else cam.rotation.set(pitch,-heading,0,'YXZ')
       cam.updateMatrixWorld()
+      // In external views the local seat is centered. Keep its editable name
+      // above the head without covering the lobby banner or the action buttons.
+      if(lobbyName&&third){
+        const self=people[v.id]
+        point.copy(self.root.position)
+        point.y=self.animal==='Rabbit'||self.animal==='Deer'?2.7:2.4
+        point.project(cam)
+        const y=(1-point.y)*innerHeight/2
+        const scale=Math.tan(cam.fov*Math.PI/360)
+        const clearance=Math.min(innerHeight*.25,innerHeight/(2*scale*back))
+        const anchor=T.MathUtils.clamp(y,lobbyName.top,lobbyName.bottom-clearance)
+        if(anchor!==y){
+          cam.rotateX(Math.atan(point.y*scale)-Math.atan((1-2*anchor/innerHeight)*scale))
+          cam.updateMatrixWorld()
+        }
+        lobbyName.button.style.setProperty('--head-y',(anchor-7).toFixed(2)+'px')
+      }
       const aimX=cursor?cursor.x*2/innerWidth-1:0
       const aimY=cursor?1-cursor.y*2/innerHeight:0
       let target=-1,min=Infinity
@@ -1247,7 +1265,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         }
         point.copy(root.position);point.y=i===v.id&&!front?2.05:2.56
         point.project(cam)
-        const hidden=!prefs.labels||watching&&i===follow||(front&&i===v.id&&targetBack<cameraBack.Far)||
+        const hidden=!prefs.labels||(lobbyName&&i===v.id)||watching&&i===follow||(front&&i===v.id&&targetBack<cameraBack.Far)||
           Math.abs(point.z)>1||Math.abs(point.x)>1.25||Math.abs(point.y)>1.15
         if(label.hidden!==hidden)label.hidden=hidden
         if(hidden)return
@@ -1256,7 +1274,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         const tall=!dead&&(animal==='Rabbit'||animal==='Deer')
         const y=((1-point.y)*innerHeight/2-(tall?14:0)).toFixed(2)
         label.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
-        const name=i===v.id?translate(prefs.language,'You'):v.names[i]
+        const name=v.names[i]
         const text=name+(dead?' · '+translate(prefs.language,'Ghost'):i===v.id?'':v.pack.includes(i)?' ◆':human?' •':'')
         if(caption.data!==text)caption.data=text
         const status=choice==null?'':vote?translate(prefs.language,choice===spare?'No':'Yes'):

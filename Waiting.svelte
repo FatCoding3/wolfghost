@@ -23,7 +23,7 @@
     </div>
     <div>
       <button id="switch-circle" class={{gold:!watch.queued}} onclick={changeCircle}>{t(watch.queued?'Cancel queue':watch.lobby?'Join the table':'Join next match')}</button>
-      <button id="leave" aria-label={t('Leave room')} title={t('Leave room')} onclick={()=>location.reload()}>
+      <button id="leave" class="danger" aria-label={t('Leave room')} title={t('Leave room')} onclick={()=>location.reload()}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/></svg>
       </button>
     </div>
@@ -40,11 +40,10 @@
   .spectator{position:fixed;inset:0;pointer-events:none;z-index:2}
   header,.controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   header{justify-content:space-between}
-  select{pointer-events:auto;max-width:40vw;color:#fff;background:#101a30ed;border:1px solid #ffdb9d55;border-radius:16px;padding:8px 14px;font:inherit}
-  svg{margin:0;width:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+  select{pointer-events:auto;max-width:40vw;padding:8px 14px}
+  svg{color:inherit;margin:0;width:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
   #flip,#leave{display:flex;align-items:center;justify-content:center;gap:6px}
   #leave{border-radius:50%;width:var(--bar-size);padding:0}
-  #leave:hover{color:#ffb29a}
   @media(max-width:540px){select{max-width:26vw}#flip span{display:none}#flip{width:var(--bar-size);padding:0}header{row-gap:8px}}
   .controls{margin-left:0}
   #identity span{display:block;font-size:12px;color:#dbe7ff}

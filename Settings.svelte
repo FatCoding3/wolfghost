@@ -3,8 +3,10 @@
   import PanelLayout from './PanelLayout.svelte'
   import {t,ui,closePanel,toggleMic,disconnectMic,limit} from './session.svelte'
   import PlayerVolumes from './PlayerVolumes.svelte'
+  import RoomTab from './RoomTab.svelte'
   const prefs=ui.settings
-  const tabs=['General','Sound','Player volumes'] as const
+  const baseTabs=['General','Sound','Player volumes'] as const
+  const tabs=$derived(ui.menu||ui.watch?baseTabs:[...baseTabs,'Room'] as const)
   let s=$derived(ui.view)
   const playback=[
     ['master','Master volume'],['music','Background music'],['ambience','Ambience'],
@@ -30,7 +32,7 @@
         <h3>{t('Camera')} <kbd>C</kbd></h3>
         <div class="choice">
           {#each cameraViews as view,i}
-            <button aria-pressed={prefs.cameraView===view} onclick={()=>prefs.cameraView=view}>
+            <button class="choice-toggle" aria-pressed={prefs.cameraView===view} onclick={()=>prefs.cameraView=view}>
               <svg viewBox="0 0 52 34" aria-hidden="true">
                 {#if i===0}
                   <path d="M4 17Q26 -9 48 17Q26 43 4 17Z"/><circle cx="26" cy="17" r="8"/><circle cx="26" cy="17" r="3" fill="currentColor"/>
@@ -48,7 +50,7 @@
           <h4>{t('Camera distance')}</h4>
           <div class="choice">
             {#each cameraSteps as step}
-              <button aria-pressed={prefs.cameraDistance===step} onclick={()=>prefs.cameraDistance=step}>{t(step==='Medium'?'Mid-distance':step)}</button>
+              <button class="choice-toggle" aria-pressed={prefs.cameraDistance===step} onclick={()=>prefs.cameraDistance=step}>{t(step==='Medium'?'Mid-distance':step)}</button>
             {/each}
           </div>
         {/if}
@@ -88,8 +90,8 @@
         <section class="box mic">
           <h3>{t('Microphone mode')} <kbd>M</kbd></h3>
           <div class="choice modes">
-            <button aria-pressed={!prefs.pushToTalk} onclick={()=>prefs.pushToTalk=false}>{t('Toggle')}</button>
-            <button aria-pressed={prefs.pushToTalk} onclick={()=>prefs.pushToTalk=true}>{t('Hold to speak')}</button>
+            <button class="choice-toggle" aria-pressed={!prefs.pushToTalk} onclick={()=>prefs.pushToTalk=false}>{t('Toggle')}</button>
+            <button class="choice-toggle" aria-pressed={prefs.pushToTalk} onclick={()=>prefs.pushToTalk=true}>{t('Hold to speak')}</button>
           </div>
         </section>
         {#if s.online}
@@ -108,12 +110,16 @@
         {/if}
       </div>
     </div>
+  {:else if ui.settingsTab==='Room'}
+    <RoomTab/>
   {:else}
     <section class="box"><PlayerVolumes/></section>
   {/if}
   {#if !ui.saved}<p class="note">{t('Browser storage is unavailable. Changes last until you reload.')}</p>{/if}
   {#snippet actions()}
-    <button onclick={reset}>↺ {t('Reset defaults')}</button>
+    {#if ui.settingsTab!=='Room'}
+      <button onclick={reset}>↺ {t('Reset defaults')}</button>
+    {/if}
     <button class="gold" onclick={closePanel}>{t('Done')}</button>
   {/snippet}
 </PanelLayout>
@@ -138,11 +144,9 @@
   h3 kbd,.sensitivity output{float:right}
   h4{margin:16px 0 8px;font-size:14px;font-weight:500}
   svg{display:block;width:44px;margin:0 auto 7px;color:inherit;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
-  button{margin:0;padding:10px 14px}
-  .gold{min-width:120px}
+  .gold{margin-left:auto}
   .choice button{padding:10px 4px;font-size:13px;color:#cad4e6}
   .choice button:has(svg){display:grid;grid-template-rows:auto 1fr;align-items:start;text-wrap:balance}
-  .choice [aria-pressed=true]{background:#ffcf891a;color:#ffda9d;border-color:#ffcf89}
   label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;font-size:14px;cursor:pointer}
   .level{display:grid;grid-template-columns:40% minmax(0,1fr) 43px;gap:6px;min-height:45px}
   .sensitivity{display:block;margin-top:16px;border-top:var(--line);padding-top:14px}

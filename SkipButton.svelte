@@ -18,8 +18,7 @@
 
 <style>
   #skip{display:inline-flex;align-items:center;justify-content:center;margin:9px 0 0;padding:6px 11px;min-height:34px;
-    border-radius:20px;border-color:#ffda9d70;background:#10192de8;color:#ffe1af;font-size:13px;vertical-align:middle}
-  #skip:hover{border-color:#ffda9d}
+    border-radius:20px;border-color:#ffda9d70;color:#ffe1af;font-size:13px;vertical-align:middle}
   #skip[aria-pressed=true]{color:#aff2d1;border-color:#80d4ac;background:#112d30ed}
   svg{width:15px;margin:0 6px 0 0;color:inherit}
 </style>

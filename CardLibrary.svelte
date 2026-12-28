@@ -119,12 +119,15 @@
     .heading{font-size:11px}
     h2{font-size:23px;margin-bottom:8px}
     h3{font-size:14px}
-    .name{font-size:max(9px,10.4cqw)}
+    .name{font-size:clamp(10.4cqw,9px,13cqw)}
     .info{font-size:11px;min-height:65px;padding:6px 9px;line-height:1.35}
     .info b{font-size:12px}
     .bottom{display:grid;grid-template-columns:1fr 1fr;margin-top:6px;gap:4px}
     [role=status]{grid-row:1;grid-column:1/-1;font-size:12px;min-height:2.8em}
     .bottom button{padding:8px}
+  }
+  @media(max-width:380px) and (orientation:portrait){
+    .catalog,.tray{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
   @media(max-width:650px) and (orientation:landscape){
     .catalog{grid-template-columns:repeat(3,minmax(0,1fr))}

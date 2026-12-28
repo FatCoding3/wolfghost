@@ -1,9 +1,8 @@
 <script lang="ts">
-  import {t,ui,start,show,point,aimDayAction,actionLabel} from './session.svelte'
+  import {t,ui,start,show,panelKeys,point,aimDayAction,actionLabel} from './session.svelte'
   import SkipButton from './SkipButton.svelte'
   import {announcement} from './i18n'
   import {finished,spare} from './match'
-  let {begin}:{begin:(event:MouseEvent)=>void}=$props()
   let s=$derived(ui.view)
   let done=$derived(finished(s.phase))
   let night=$derived(s.phase==='Night')
@@ -42,13 +41,12 @@
       show('ballot')
     }
   })
-  function act(e?:MouseEvent){
+  function act(){
     if(ui.panel)return
     if(canPoint){
       if(pointTarget>=0||pointing!=null)point(pointTarget)
     }else if(enabled){
-      if(done&&e)begin(e)
-      else if(done)start()
+      if(done)start()
       else{
         if(s.hunter!==s.id)point(ui.target)
         ui.confirmTarget=ui.target
@@ -72,7 +70,7 @@
 </script>
 <svelte:window onpointerdown={down} onpointermove={move} onpointercancel={()=>clickStart=undefined}
   onclick={mouseAction} oncontextmenu={e=>{if(ui.locked)e.preventDefault()}}
-  onkeydown={e=>{if(e.key==='Enter'&&!e.repeat&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLInputElement)&&!e.isComposing)act()}}/>
+  onkeydown={e=>{if(e.key==='Enter'&&!ui.chatOpen&&!e.repeat&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLInputElement)&&!e.isComposing)act()}}/>
 <section id="phase">
   <small id="mode">
     {#if !night||s.nightStep!=='Hunt'}{t(night?'NIGHT':'DAY')} {s.day} · {/if}
@@ -99,7 +97,7 @@
 {#if ui.locked&&ui.settings.cameraView!=='Front view'}<div id="aim" class={{lock:locked}}></div>{/if}
 <div id="controls" hidden={ui.panel==='dayAction'||ui.panel==='confirm'||ui.panel==='ballot'||ui.panel==='heal'}>
   {#if s.dayTargets.length}
-    <button class="water" aria-keyshortcuts="H" disabled={!s.dayTargets.includes(ui.target)} onclick={aimDayAction}>
+    <button class="water-action" aria-keyshortcuts={panelKeys.dayAction} disabled={!s.dayTargets.includes(ui.target)} onclick={aimDayAction}>
       {t(s.role==='Officer'?'Detention':'Holy water')}{s.dayTargets.includes(ui.target)?' · '+s.names[ui.target]:''}
     </button>
   {/if}
@@ -111,15 +109,15 @@
     </div>
   {/if}
   {#if canVote}
-    <button class="gold" aria-keyshortcuts="E" onclick={()=>show('ballot')}>{t('Voting')}</button>
+    <button class="gold" aria-keyshortcuts={panelKeys.ballot} onclick={()=>show('ballot')}>{t('Voting')}</button>
   {:else if enabled}
-    <button id="act" aria-keyshortcuts="E" data-mouse={done?undefined:t('Left click')} class="gold" onclick={act}>{label}</button>
+    <button id="act" aria-keyshortcuts={done?undefined:panelKeys.confirm} data-mouse={done?undefined:t('Left click')} class="gold" onclick={act}>{label}</button>
   {:else if label}
     <div class="action-status" role="status">{label}</div>
   {/if}
 </div>
 <style>
-  .water{display:block;margin:0 auto 6px;color:#b6efff;border-color:#79cfe9;padding:8px 14px}
+  .water-action{display:block;margin:0 auto 6px;padding:8px 14px}
   .water-result{color:#b6efff}
   .point-control{font-size:13px;color:#ffda9d}
   #point{font-size:13px;padding:9px 15px;margin-top:4px;color:#ffda9d}

@@ -25,14 +25,14 @@
         </section>
       {/each}
       <section class="box">
-        <h3>{t('Host game')} <kbd>H</kbd></h3>
+        <h3>{t('Host game')}</h3>
         <p>{t('Share the code privately. Anyone with it can join. In Game settings, choose cards, add bots and set timers. Start with 5–16 players.')}</p>
       </section>
       <section class="box">
-        <h3>{t('Join game')} <kbd>J</kbd></h3>
+        <h3>{t('Join game')}</h3>
         <p>{t('Enter the six-character code to join or wait for a seat.')}</p>
       </section>
-      <p class="full"><kbd>D</kbd> {t('Check the deck to learn which roles are in play. You receive a private role card at the start.')}</p>
+      <p class="full"><kbd>D</kbd> {t('Check the deck to see which roles are in play. Read your card and select Ready. The first night starts when everyone is ready. Select the card at the bottom left to review it.')}</p>
     </div>
   {:else if tab==='Game flow'}
     <div class="grid">
@@ -85,7 +85,7 @@
         <p>{t('Left-click to point during discussion. Confirm nominations and night actions in the prompt. Vote in the ballot window.')}</p>
         <p>{t('Move the mouse or swipe. With the cursor visible, drag with the left mouse button.')} {t('The closest eligible player to the cursor or crosshair is selected. Scroll to adjust external views.')}</p>
       </section>
-      {#each [shortcuts.slice(0,6),shortcuts.slice(6)] as group}
+      {#each [shortcuts.slice(0,7),shortcuts.slice(7)] as group}
         <div class="box">
           {#each group as [name,...keys]}
             <div class="shortcut">{t(name)}<span>{#each keys as key}<kbd>{key}</kbd>{/each}</span></div>
@@ -102,7 +102,6 @@
   .full{grid-column:1/-1}
   p{margin:0;color:#d1dbec;line-height:1.55}
   p+p{margin-top:8px}
-  h3 kbd{float:right}
   h4{margin:13px 0 4px;color:#fff0d8}
   .team{display:flex;gap:16px;align-items:center}
   .team h3{font: bold 21px Georgia,serif;color:#9bddc6}

@@ -4,7 +4,7 @@ import {defaultDurations,setupError,type Setup} from './deck'
 import {Match,count,seats,openRoom,type View} from './match'
 import {normalPeriod,fastestPeriod,type Gesture} from './controls'
 import {posePacket,roomPacket,spectatorPacket,readMotion} from './poses'
-import {createScene} from './scene'
+import {createScene,type LobbyName} from './scene'
 import {soundscape} from './sound'
 import {Voice} from './voice'
 import {loadSettings,saveSettings} from './settings'
@@ -12,9 +12,12 @@ import {Link} from './network'
 import {translate,type TextKey} from './i18n'
 
 
-type Panel='dayAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'room'|'disconnected'|null
+type Panel='role'|'dayAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
+export const panelKeys:Partial<Record<NonNullable<Panel>,string>>={
+  settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',dayAction:'H'
+}
 type Signal={kind:Gesture,period:number}
-type Input={dayAction?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:unknown,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}
+type Input={ready?:boolean,dayAction?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:unknown,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}
 
 let game=new Match()
 const voice=new Voice(),peers=new Map<number,Link>()
@@ -35,6 +38,7 @@ class Interface {
   settings=$state(loadSettings())
   profile=$state.raw<Profile>(loadProfile()??defaultProfile)
   profileSaved=$state(true)
+  lobbyName?:LobbyName
   playerVolumes=$state(seats.map(()=>100))
   playerMuted=$state(seats.map(()=>false))
   saved=$state(true)
@@ -45,7 +49,7 @@ class Interface {
   follow=$state(-1)
   front=$state(false)
   outside=$state.raw<WaitingSeat[]>([])
-  settingsTab=$state<'General'|'Sound'|'Player volumes'>('General')
+  settingsTab=$state<'General'|'Sound'|'Player volumes'|'Room'>('General')
   panel=$state<Panel>(null)
   locked=$state(false)
   target=$state(-1)
@@ -104,6 +108,11 @@ export function closePanel(){
   }
   ui.panel=null;ui.confirmTarget=-1;ui.error=''
   press(false)
+}
+export function dismissPanel(){
+  const cancel=ui.panel==='confirm'
+  closePanel()
+  if(cancel)point(-1)
 }
 export function show(panel:Panel){
   if(voice.pressed)press(false)
@@ -216,6 +225,8 @@ function receive(view:View){
       ui.gesture=null;scene.reset(view);yaws.fill(0);pitches.fill(0)
     }
     if(old.phase==='Lobby'&&view.phase!=='Lobby'&&ui.panel)closePanel()
+    if(view.phase==='Reveal'&&old.phase!=='Reveal')show('role')
+    if(old.phase==='Reveal'&&view.phase!=='Reveal'&&ui.panel==='role')closePanel()
     speechLevels.fill(0)
   }
   if(old.channel!==view.channel)ui.chatOpen=false
@@ -266,6 +277,9 @@ export function useDayAction(){
 export function decideHeal(save:boolean){
   if(ui.panel!=='heal'||!ui.view.potions?.askHeal||!ui.seconds)return
   submit({heal:save,token:ui.view.token})
+}
+export function confirmReady(){
+  if(ui.view.waitingForReady?.includes(ui.view.id))submit({ready:true,token:ui.view.token})
 }
 export function toggleSkip(){
   const view=ui.view
@@ -321,6 +335,10 @@ function publishAction(actor:number,token:number){
 function handle(i:number,data:Input){
   if(data.mix!==undefined){voice.setMix(i,data.mix);return}
   if(data.token!==game.token)return
+  if(game.phase==='Reveal'){
+    if(data.ready===true&&game.confirmReady(i,data.token))publish()
+    return
+  }
   if(data.profile!==undefined){
     const profile=readProfile(data.profile)
     const ok=!!profile&&![...waiting.values()].some(p=>sameName(p.profile.name,profile.name))&&game.setProfile(i,profile)
@@ -600,7 +618,7 @@ export function initialize(canvas:HTMLCanvasElement){
   function render(ms:number){
     if(!ui.menu||ui.watch||ms-previous>=32){
       previous=ms
-      scene.render(ms,ui.view,yaws,pitches,speechLevels,ui.menu,ui.panel==='confirm'?ui.confirmTarget:-1,ui.watch?ui.follow:null,ui.front)
+      scene.render(ms,ui.view,yaws,pitches,speechLevels,ui.menu,ui.panel==='confirm'?ui.confirmTarget:-1,ui.watch?ui.follow:null,ui.front,ui.lobbyName)
     }
     frame=requestAnimationFrame(render)
   }

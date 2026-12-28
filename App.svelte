@@ -1,11 +1,11 @@
 <script lang="ts">
   import {onMount} from 'svelte'
   import {invitation,stopInvitation} from './invitation.svelte'
-  import {t,ui,arrows,aimDayAction,initialize,applySettings,applyMix,show,press,start,connect} from './session.svelte'
+  import {t,ui,arrows,aimDayAction,initialize,applySettings,applyMix,show,panelKeys,dismissPanel,press,start,connect} from './session.svelte'
   import {plannedSize,ready,setupError} from "./deck"
-  import {count,openRoom,finished} from './match'
+  import {count,openRoom} from './match'
   import {cameraSteps,cameraViews} from './settings'
-  import {announcement} from './i18n'
+  import MatchCard from './MatchCard.svelte'
   import Comms from './Comms.svelte'
   import Waiting from './Waiting.svelte'
   import Logo from './Logo.svelte'
@@ -14,8 +14,35 @@
   import Panels from './Panels.svelte'
 
   let canvas:HTMLCanvasElement
+  let banner=$state<HTMLElement>()
+  let actions=$state<HTMLElement>()
+  let profileButton=$state<HTMLButtonElement>()
+  $effect(()=>{
+    const button=profileButton,phase=banner,controls=actions
+    if(!button||!phase)return
+    // Measure only on layout changes, outside the animation loop.
+    const measure=()=>{
+      const header=phase.getBoundingClientRect()
+      const row=controls?.getBoundingClientRect()
+      ui.lobbyName={
+        button,
+        top:(header.right<innerWidth/2?0:header.bottom)+button.offsetHeight+16,
+        bottom:row&&row.left<innerWidth/2?row.top:innerHeight
+      }
+    }
+    const observer=new ResizeObserver(measure)
+    observer.observe(phase)
+    observer.observe(button)
+    if(controls)observer.observe(controls)
+    window.addEventListener('resize',measure)
+    measure()
+    return ()=>{
+      observer.disconnect()
+      window.removeEventListener('resize',measure)
+      ui.lobbyName=undefined
+    }
+  })
   let s=$derived(ui.view)
-  let pack=$derived(finished(s.phase)?s.pack:s.pack.filter(id=>id!==s.id))
   let lookLabel=$derived(t('Mouse look')+' · '+t(ui.locked?'On':'Off'))
   let lobby=$derived(s.phase==='Lobby')
   let n=$derived(plannedSize(s.setup,s.humans.length))
@@ -32,7 +59,8 @@
   })
   $effect(applySettings)
   $effect(applyMix)
-  let playing=$derived(!ui.menu&&!openRoom(s.phase))
+  let revealing=$derived(s.phase==='Reveal')
+  let playing=$derived(!ui.menu&&!revealing&&!openRoom(s.phase))
   let canLock=$derived(playing&&!ui.panel&&!ui.chatOpen)
   function release(){
     if(document.pointerLockElement===canvas)document.exitPointerLock()
@@ -46,7 +74,7 @@
   let resumeLook=false
   $effect(()=>{
     if(!playing){
-      resumeLook=false
+      resumeLook=revealing&&ui.settings.mouseLook&&matchMedia('(pointer:fine)').matches
       release()
     }else if(ui.panel||ui.chatOpen){
       if(document.pointerLockElement===canvas)resumeLook=true
@@ -62,14 +90,11 @@
       canvas.requestPointerLock()?.catch(()=>{/* Drag remains available if the browser declines. */})
     }catch{/* Pointer lock can be unavailable in embedded browsers. */}
   }
-  function begin(e:MouseEvent){
-    start()
-    const type=(e as PointerEvent).pointerType
-    if(ui.settings.mouseLook&&(type==='mouse'||(!type&&matchMedia('(pointer:fine)').matches)))lock()
-  }
-  function toggleChat(){
+  let chatByKey=$state(false)
+  function toggleChat(byKey=false){
     ui.chatOpen=!ui.chatOpen
     if(ui.chatOpen){
+      chatByKey=byKey
       press(false)
       ui.unread=0
     }
@@ -95,22 +120,33 @@
       toggleChat()
       return
     }
-    if(e.repeat||e.target instanceof HTMLSelectElement||e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement)return
+    if(e.repeat||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return
+    if(e.target instanceof HTMLInputElement&&!['checkbox','range'].includes(e.target.type))return
     if(e.key==='Escape'&&ui.locked)release()
     if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
+    const key=e.key.toUpperCase()
     if(ui.panel){
+      if(!ui.menu&&!ui.watch&&key===panelKeys[ui.panel]){
+        e.preventDefault()
+        dismissPanel()
+        return
+      }
       if(ui.panel==='ballot'&&s.dayTargets.length){
-        if(e.key.toUpperCase()==='H'){e.preventDefault();aimDayAction();return}
+        if(key===panelKeys.dayAction){e.preventDefault();aimDayAction();return}
         if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();arrows(e.key);return}
       }
       if((ui.panel==='ballot'||ui.panel==='heal')&&/^[yn]$/i.test(e.key)){
         e.preventDefault()
-        document.querySelector<HTMLButtonElement>(`dialog button[aria-keyshortcuts="${e.key.toUpperCase()}"]`)?.click()
+        document.querySelector<HTMLButtonElement>(`dialog button[aria-keyshortcuts="${key}"]`)?.click()
       }
       return
     }
-    if(!ui.menu&&e.key.toUpperCase()==='K'){show('help');return}
-    if(e.key.toUpperCase()==='M'&&(s.online||ui.watch)&&ui.settings.pushToTalk){
+    if(ui.chatOpen&&e.key==='Enter'&&e.target===document.getElementById('chat')){
+      e.preventDefault()
+      document.getElementById('say')?.focus()
+      return
+    }
+    if(key==='M'&&(s.online||ui.watch)&&ui.settings.pushToTalk){
       e.preventDefault()
       press(true)
       return
@@ -125,12 +161,12 @@
       ui.settings.cameraView=cameraViews[next%cameraViews.length]
     }
     // Use the same shortcut for the button hint and keyboard activation.
-    const key=e.key.toUpperCase()
     if(!/^[A-Z]$/.test(key))return
     const button=document.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${key}"]:enabled`)
     if(button){
       e.preventDefault()
-      button.click()
+      if(button.id==='chat')toggleChat(true)
+      else button.click()
     }
   }
 </script>
@@ -141,9 +177,9 @@
   {#if ui.watch}
     <Waiting watch={ui.watch} {toggleChat}/>
   {:else}
-  {#if !ui.menu}
+  {#if !ui.menu&&!revealing}
   <header>
-      <button id="deck" title={t('Deck')} aria-label={t('Deck')} aria-keyshortcuts="D" aria-haspopup="dialog" onclick={()=>show('deck')}>
+      <button id="deck" title={t('Deck')} aria-label={t('Deck')} aria-keyshortcuts={panelKeys.deck} aria-haspopup="dialog" onclick={()=>show('deck')}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
           <path d="M6 19 2 5l10-3 1 3"/><rect x="8" y="5" width="13" height="17" rx="2"/>
           <path d="m14.5 9 3 4.5-3 4.5-3-4.5z" fill="currentColor"/>
@@ -158,19 +194,21 @@
           </svg>
         </button>
       {/if}
-      <button id="settings" aria-keyshortcuts="G" aria-label={t('Settings')} title={t('Settings')} onclick={()=>show('settings')}>
+      <button id="settings" aria-keyshortcuts={panelKeys.settings} aria-haspopup="dialog" aria-label={t('Settings')} title={t('Settings')} onclick={()=>show('settings')}>
         <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" aria-hidden="true">
           <path d="M3 6h5m5 0h8M3 18h8m5 0h5M3 12h11m5 0h2"/>
           <circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="13" cy="18" r="2"/>
         </svg>
       </button>
-      <button id="room" aria-keyshortcuts="B" onclick={()=>show('room')}>{t(s.online?'Room':'Menu')}</button>
+      <button id="help" aria-keyshortcuts={panelKeys.help} aria-haspopup="dialog" aria-label={t('How to play')} title={t('How to play')} onclick={()=>show('help')}>
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14M5 9l4 .5M5 13l4 .5M15 9.5l4-.5m-4 4.5 4-.5"/></svg>
+      </button>
     </div>
   </header>
   {/if}
   {#if !ui.profileSaved&&ui.menu}<div class="profile-warning" role="status">{t('Profile saved for this visit only.')}</div>{/if}
   {#if ui.fatal}
-    <section id="phase">{t('Wolfghost needs WebGL 2. Enable hardware acceleration or try another browser.')}</section>
+    <section id="phase" bind:this={banner}>{t('Wolfghost needs WebGL 2. Enable hardware acceleration or try another browser.')}</section>
   {:else if ui.menu}
     <section class="masthead">
       <div class="brand">
@@ -178,24 +216,24 @@
         <h1>Wolfghost</h1>
       </div>
       <nav aria-label={t('Start game')}>
-        <button class="gold" onclick={connect} aria-keyshortcuts="J">
+        <button class="gold" onclick={connect}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M3 12h13m-5-5 5 5-5 5"/></svg>
           {t('Join game')}
         </button>
-        <button onclick={()=>start(true)} aria-keyshortcuts="H">
+        <button onclick={()=>start(true)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-8 10 8M5 9v11h14V9m-7 1v7m-3.5-3.5h7"/></svg>
           {t('Host game')}
         </button>
-        <button onclick={begin} aria-keyshortcuts="P">
+        <button onclick={()=>start()}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 7V3H9M2 12v3m20-3v3M9 12v1m6-1v1m-5 4h4"/></svg>
           <span class="full-practice">{t('Practice with bots')}</span>
           <span class="short-practice">{t('Play with bots')}</span>
         </button>
-        <button id="settings" aria-keyshortcuts="G" aria-haspopup="dialog" onclick={()=>show('settings')}>
+        <button id="settings" aria-haspopup="dialog" onclick={()=>show('settings')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m5 0h8M3 18h8m5 0h5M3 12h11m5 0h2"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></svg>
           {t('Settings')}
         </button>
-        <button id="help" aria-keyshortcuts="K" aria-haspopup="dialog" onclick={()=>show('help')}>
+        <button id="help" aria-haspopup="dialog" onclick={()=>show('help')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14M5 9l4 .5M5 13l4 .5M15 9.5l4-.5m-4 4.5 4-.5"/></svg>
           {t('How to play')}
         </button>
@@ -209,18 +247,12 @@
         </svg>
       </button>
     </div>
-  {:else}
+  {:else if !revealing}
     {#if lobby}
-      <section id="phase">
+      <section id="phase" bind:this={banner}>
         <small id="mode">{s.roster.length} / {count} {t('PLAYERS')}</small>
         <h1 id="title">{t(!s.online?'Practice':ui.hosting?'Lobby':'Waiting for host')}</h1>
         <div class="roster" aria-live="polite">
-          <button id="profile" title={t('Character')} aria-label={t('Character')+' · '+s.names[s.id]} aria-keyshortcuts="P" onclick={()=>show('profile')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/>
-            </svg>
-            {s.names[s.id]}
-          </button>
           {#if ui.outside.length}<span>{t('Waiting room')} · {ui.outside.length}</span>{/if}
           {#if s.bots.length}<span>{t('Bots')} × {s.bots.length}</span>{/if}
         </div>
@@ -229,37 +261,28 @@
         {/if}
       </section>
       {#if ui.hosting||!s.online}
-        <div id="controls">
+        <div id="controls" bind:this={actions}>
           <div class="actions">
-            {#if ui.hosting}<button id="invite" aria-keyshortcuts="I" onclick={connect}>{t('Invite player')}</button>{/if}
-            <button id="setup" aria-keyshortcuts="F" onclick={()=>show('setup')}>{t('Game settings')}</button>
-            <button id="act" aria-keyshortcuts="E" class="gold" disabled={invitation.seating||!ready(s.setup,s.humans.length)} onclick={begin}>{t(invitation.seating?'Connecting…':'Start game')}</button>
+            {#if ui.hosting}<button id="invite" onclick={connect}>{t('Invite player')}</button>{/if}
+            <button id="setup" onclick={()=>show('setup')}>{t('Game settings')}</button>
+            <button id="act" class="gold" disabled={invitation.seating||!ready(s.setup,s.humans.length)} onclick={()=>start()}>{t(invitation.seating?'Connecting…':'Start game')}</button>
           </div>
         </div>
       {/if}
     {:else}
-      <Game {begin}/>
+      <Game/>
     {/if}
     <footer>
-      {#if !lobby}
-        <div id="identity">
-          <b id="role">{t(s.alive[s.id]||s.hunter===s.id?s.role:'Ghost')} <span>{s.names[s.id]}</span></b>
-          {#if s.partner}
-            <div class="couple">♥ {s.names[s.partner.id]} · {t(s.partner.role)}</div>
-          {:else if s.couple.length}
-            <div class="couple">♥ {s.couple.map(id=>s.names[id]).join(' · ')}</div>
-          {/if}
-          {#if s.interrogation!=null}
-            <div class="channel">{t('Interrogation')} · {s.names[s.interrogation]}</div>
-          {:else if s.phase==='Night'&&s.nightStep==='Hunt'&&s.allowed&&s.online&&!pack.length}
-            <div class="channel">{t(s.channel==='Ghosts'?(s.deck.Medium?'Medium and ghosts':'Ghosts'):'Pack')}</div>
-          {/if}
-          {#if s.recruited}<div class="channel">{t('You have joined a cult.')}</div>{/if}
-          {#if s.recruits.length}<div class="channel">{t('Recruited')} · {s.recruits.map(i=>s.names[i]).join(', ')}</div>{/if}
-          {#if pack.length||s.secret}
-            <div id="secret">{pack.length?t('Pack')+' · '+pack.map(i=>s.names[i]).join(', '):announcement(ui.settings.language,s.secret)}</div>
-          {/if}
-        </div>
+      {#if lobby}
+        <button id="profile" bind:this={profileButton} class={{overhead:ui.settings.cameraView!=='First person'}} title={t('Character')} aria-haspopup="dialog"
+          aria-label={t('Character')+' · '+s.names[s.id]} onclick={()=>show('profile')}>
+          <span>{s.names[s.id]}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/>
+          </svg>
+        </button>
+      {:else if s.role!=='Undealt'}
+        <MatchCard role={s.role}/>
       {/if}
       {#if s.online}
         <Comms {toggleChat}/>
@@ -273,5 +296,5 @@
     {t(ui.gesture.kind==='nod'?'↑ Nod':'↓ Shake head')}
   </div>
 {/if}
-{#if ui.chatOpen}<ChatSidebar/>{/if}
+{#if ui.chatOpen}<ChatSidebar byKey={chatByKey}/>{/if}
 {#if ui.panel}<Panels/>{/if}

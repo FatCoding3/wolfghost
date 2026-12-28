@@ -1,3 +1,4 @@
+import {startPlaying} from './start-playing.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Match,count} from '../match.ts'
@@ -21,7 +22,7 @@ test('waiting room joins lobby voice, then separates in both directions througho
 })
 test('spectator roster has stable seat IDs and no secret actions',()=>{
   const game=new Match()
-  game.start()
+  startPlaying(game)
   const visible=waitingTable(game)
   assert.deepEqual(Object.keys(visible).sort(),['lobby','night','table'])
   assert.equal(visible.night,true)
@@ -35,7 +36,7 @@ test('spectator roster has stable seat IDs and no secret actions',()=>{
 
 test('night spectators see silent players turn without receiving their voice levels or actions',()=>{
   const game=new Match()
-  game.start()
+  startPlaying(game)
   game.roles[0]=game.roles[1]='Villager'
   const yaw=Array(count).fill(0),pitch=Array(count).fill(0)
   yaw[1]=Math.PI

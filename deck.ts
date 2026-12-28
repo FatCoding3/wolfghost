@@ -22,7 +22,7 @@ export const descriptions={
   Jester:'Win alone if the village votes you out on any day. Other deaths do not count.'
 } as const satisfies Record<Role,string>
 export function isWolf(role:Role){return role==='Werewolf'||role==='Wolf Mage'||role==='Alpha Wolf'}
-export function team(role:Role){
+export function team(role:Role):'Wolf team'|'Independent'|'Village team'{
   return isWolf(role)?'Wolf team':role==='Jester'||role==='Missionary'||role==='Serial Killer'?'Independent':'Village team'
 }
 export function emptyDeck():Deck{

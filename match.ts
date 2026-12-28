@@ -4,7 +4,7 @@ export const names = ['Rowan','Ash','Willow','Briar','Sage','Hazel','Flint','Ivy
 export const seats = names.map((_,i)=>i)
 export const spare=-1
 export const count = seats.length
-export type Phase = 'Lobby'|'Night'|'Discussion'|'Nomination'|'Voting'|'Village wins'|'Wolves win'|'Jester wins'|'Hunter shot'|'Missionary wins'|'Serial Killer wins'|'Draw'
+export type Phase = 'Lobby'|'Reveal'|'Night'|'Discussion'|'Nomination'|'Voting'|'Village wins'|'Wolves win'|'Jester wins'|'Hunter shot'|'Missionary wins'|'Serial Killer wins'|'Draw'
 const pick = (a:number[]) => a[Math.floor(Math.random()*a.length)]
 export function finished(p:Phase){return p==='Wolves win'||p==='Village wins'||p==='Jester wins'||p==='Missionary wins'||p==='Serial Killer wins'||p==='Draw'}
 export function openRoom(p:Phase){return p==='Lobby'||finished(p)}
@@ -67,12 +67,14 @@ export class Match {
   choices=new Map<number,number>()
   pointing=new Map<number,number>()
   private skips=new Set<number>()
+  private waitingForReady=new Set<number>()
   news='Invite friends to the lobby.'
   deadline=0
   token=Date.now()
   get living(){return this.roster.filter(i=>this.alive[i])}
   wolf(i:number){return isWolf(this.roles[i])}
   channel(i:number):Channel{
+    if(this.phase==='Reveal')return 'Silent'
     if(openRoom(this.phase))return 'Everyone'
     if(!this.alive[i])return 'Ghosts'
     if(this.phase!=='Night')return 'Village'
@@ -120,9 +122,22 @@ export class Match {
       for(let i=0;i<this.deck[role];i++)
         this.roles[bag.splice(Math.floor(Math.random()*bag.length),1)[0]]=role
     }
-    if(this.deck.Cupid)this.night('Pairing')
-    else this.beforeHunt()
+    this.waitingForReady=new Set(this.roster.filter(id=>!this.bots.includes(id)))
+    this.enter('Reveal','',0)
+    this.beginIfReady()
     return true
+  }
+  confirmReady(id:number,token:number){
+    if(this.phase!=='Reveal'||token!==this.token||!this.waitingForReady.delete(id))return false
+    this.beginIfReady()
+    return true
+  }
+  private beginIfReady(){
+    if(this.waitingForReady.size)return
+    // A player leaving after the deal can decide the match or remove Cupid.
+    if(this.absent.size&&this.checkWinner())return
+    if(this.living.some(id=>this.roles[id]==='Cupid'))this.night('Pairing')
+    else this.beforeHunt()
   }
   private night(step:NightStep,news=''){
     this.nightStep=step
@@ -180,6 +195,12 @@ export class Match {
     }
     this.skips.delete(id)
     this.absent.add(id)
+    if(this.phase==='Reveal'){
+      this.waitingForReady.delete(id)
+      this.eliminate(id,true)
+      this.beginIfReady()
+      return
+    }
     for(const [actor,target] of this.choices){
       if(target===id){this.choices.delete(actor);this.pointing.delete(actor)}
     }
@@ -425,7 +446,7 @@ export class Match {
     if(publicChoices)for(const [actor,target] of this.choices)actions[actor]=target
     const participants=this.skipParticipants(humans)
     const visibleSkips=visibleMotion.filter(actor=>this.skips.has(actor))
-    return {id:i,names:[...this.names],looks:[...this.looks],visibleMotion,actions,visibleSkips,canSkip:participants.includes(i),skipping:this.skips.has(i),nightStep:this.nightStep,couple,partner,linkedDeath:this.linkedDeath,
+    return {id:i,waitingForReady:this.phase==='Reveal'?[...this.waitingForReady]:undefined,names:[...this.names],looks:[...this.looks],visibleMotion,actions,visibleSkips,canSkip:participants.includes(i),skipping:this.skips.has(i),nightStep:this.nightStep,couple,partner,linkedDeath:this.linkedDeath,
       dayTargets:this.dayTargets(i),scheduled:this.scheduled.get(i),waterResult:this.waterResult,
       revived:[...this.revived],interrogation:this.partner(i),detained:this.officers.has(i),
       arrestsLeft:this.roles[i]==='Officer'&&this.phase!=='Lobby'&&this.alive[i]?2-(this.arrests.get(i)?.used??0):undefined,

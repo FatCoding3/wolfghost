@@ -1,10 +1,11 @@
+import {startPlaying} from './start-playing.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {announcement,chatLine,translate} from '../i18n.ts'
 import {Match,seats,names,finished} from '../match.ts'
 test('16 distinct seats and private roles',()=>{
  const g=new Match()
- g.start()
+ startPlaying(g)
  assert.equal(seats.length,16)
  assert.equal(g.roles.filter(r=>r==='Werewolf').length,3)
  assert.equal(g.roles.filter(r=>r==='Seer').length,1)
@@ -24,7 +25,7 @@ function expire(g,seconds){
 }
 test('full night, five-minute discussion, nominations and one full ballot per nominee',()=>{
   const g=new Match()
-  g.start()
+  startPlaying(g)
   const [a,b,c]=g.living.filter(i=>g.roles[i]==='Villager')
   const seer=g.roles.indexOf('Seer'),wolf=g.roles.indexOf('Werewolf')
   const token=g.token
@@ -86,7 +87,7 @@ test('bots and human hunts reach a winner even when daytime actions time out',()
   for(let trial=0;trial<50;trial++){
    const g=new Match()
    g.configure(humans,{durations:defaultDurations,bots:16-humans.length,custom:null})
-   g.start()
+   startPlaying(g)
    playHunts(g,humans)
    assert.ok(finished(g.phase))
    assert.equal(g.phase==='Village wins',!g.living.some(i=>g.wolf(i)))
@@ -108,13 +109,13 @@ test('a full lobby has no timer or roles until the host starts',()=>{
     assert.equal(g.choose(id,(id+1)%16,view.token),false)
   }
   const oldToken=g.token
-  g.start()
+  startPlaying(g)
   assert.equal(g.phase,'Night')
   assert.equal(g.choose(1,0,oldToken),false)
 })
 test('language is local to each player and chat content stays intact',()=>{
   const game=new Match()
-  game.start()
+  startPlaying(game)
   const view=game.view(0,seats,true)
   assert.equal(translate('vi',view.phase),'Ban đêm')
   assert.equal(translate('en',view.phase),'Night')
@@ -128,7 +129,7 @@ test('language is local to each player and chat content stays intact',()=>{
 import {Motion,bearing,nextSeat,selectable} from '../controls.ts'
 test('arrows move one seat in either direction and skip invalid targets',()=>{
   const game=new Match()
-  game.start()
+  startPlaying(game)
   game.enter('Nomination','',30)
   for(const me of seats){
     const v=game.view(me,seats,true)
@@ -236,7 +237,7 @@ test('5–16 players get one card each, no unrequested bots or inactive targets'
     g.configure(ids,auto)
     assert.deepEqual(g.bots,[])
     assert.deepEqual(g.living,ids)
-    assert.equal(g.start(),n>=5)
+    assert.equal(startPlaying(g),n>=5)
     if(n<5)continue
     assert.equal(total(g.deck),n)
     assert.equal(g.deck.Werewolf,n<8?1:n<12?2:3)
@@ -250,21 +251,21 @@ test('5–16 players get one card each, no unrequested bots or inactive targets'
 test('rooms wait for at least five players and reject invalid custom decks',()=>{
   const g=new Match()
   g.configure([0,1,2,3],auto)
-  assert.equal(g.start(),false)
+  assert.equal(startPlaying(g),false)
   assert.equal(ready(auto,17),false)
   for(const [Werewolf,Seer,Villager] of [[0,1,4],[3,0,2],[1,1,2],[1,-1,5],[1,1.5,2.5]]){
     g.configure(seats.slice(0,5),{...auto,custom:{Werewolf,Seer,Villager}})
-    assert.equal(g.start(),false)
+    assert.equal(startPlaying(g),false)
   }
   g.configure(seats.slice(0,5),{...auto,custom:{Werewolf:1,Seer:0,Villager:4}})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
 })
 test('sparse seats keep bots explicit, align arrows and never replace a disconnect',()=>{
   const g=new Match()
   g.configure([0,2,4,5],{...auto,bots:2})
   g.disconnect(2,[0,4,5])
   assert.deepEqual(g.roster,[0,4,5,15,14])
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   g.enter('Nomination','',30)
   const view=g.view(0,[0,4,5],true)
   assert.equal(nextSeat(view,4,1),5)
@@ -280,7 +281,7 @@ test('recommendations follow room size and custom seers receive independent resu
   g.disconnect(7,ids.slice(0,7))
   assert.deepEqual(g.deck,recommend(7))
   g.configure(ids,{...auto,custom:{Werewolf:2,Seer:2,Villager:4}})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   const seers=ids.filter(i=>g.roles[i]==='Seer')
   const targets=[g.roles.indexOf('Werewolf'),g.roles.indexOf('Villager')]
   g.enter('Night','',35)
@@ -295,7 +296,7 @@ function specialGame(){
   const g=new Match()
   const custom={...emptyDeck(),Werewolf:1,'Wolf Mage':1,Guardian:1,Seer:1,Jester:1,Mayor:1,Villager:2}
   g.configure(seats.slice(0,8),{...auto,custom})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   return g
 }
 test('card library includes the new roles and counts both wolf types',()=>{
@@ -364,7 +365,7 @@ test('abstentions count towards threshold, half and ties never exile',()=>{
   for(const votes of [[],[1],[1,1,1],[1,1,1,0,0,0],[1,1,1,1]]){
     const g=new Match()
     g.configure(seats.slice(0,6),auto)
-    g.start()
+    startPlaying(g)
     g.enter('Nomination','',30)
     const voters=[0,2,3,4,5,1]
     votes.forEach((id,i)=>assert.ok(g.choose(voters[i],id,g.token)))
@@ -380,7 +381,7 @@ test('abstentions count towards threshold, half and ties never exile',()=>{
 function cupidGame(durations=defaultDurations){
   const g=new Match()
   g.configure(seats.slice(0,9),{...auto,durations,custom:{...emptyDeck(),Cupid:1,Medium:1,Werewolf:1,Villager:4,Seer:1,Guardian:1}})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   return g
 }
 test('Cupid picks two distinct players privately, then lovers, pack and Medium use separate channels',()=>{
@@ -442,7 +443,7 @@ test('disconnect during pairing replaces the missing partner without killing the
 })
 test('ballot skips disconnected nominees and stale ballots cannot carry over',()=>{
   const g=new Match()
-  g.start()
+  startPlaying(g)
   g.enter('Nomination','',30)
   const [a,b,c]=g.living.filter(i=>!g.wolf(i))
   g.choose(c,a,g.token)
@@ -686,7 +687,7 @@ test('a nominee can cast the deciding vote on their own ballot',()=>{
   for(const vote of [0,-1]){
     const g=new Match()
     g.configure(seats.slice(0,5),auto)
-    g.start()
+    startPlaying(g)
     g.enter('Nomination','',30)
     assert.ok(!g.choose(0,0,g.token))
     assert.ok(g.choose(1,0,g.token))
@@ -704,7 +705,7 @@ test('tied majorities spare both nominees, nominations alone never exile',()=>{
   for(const [first,second,removed] of [[4,4,-1],[0,0,-1],[4,5,1],[5,4,0]]){
     const g=new Match()
     g.configure(seats.slice(0,6),auto)
-    g.start()
+    startPlaying(g)
     g.enter('Nomination','',30)
     for(const i of g.living)assert.ok(g.choose(i,i===0?1:0,g.token))
     const nomination=g.token
@@ -724,7 +725,7 @@ test('tied majorities spare both nominees, nominations alone never exile',()=>{
 
 test('night previews and confirmed skills point only within the current group, discussion points are public',()=>{
   const g=new Match()
-  g.start()
+  startPlaying(g)
   const [wolf,mate]=g.living.filter(i=>g.wolf(i))
   const [a,b]=g.living.filter(i=>g.roles[i]==='Villager')
   const token=g.token
@@ -757,7 +758,7 @@ test('night previews and confirmed skills point only within the current group, d
 })
 test('nomination and yes/no badges show only the current ballot and preserve a no on disconnect',()=>{
   const g=new Match()
-  g.start()
+  startPlaying(g)
   const [a,b,c,d]=g.living.filter(i=>!g.wolf(i))
   const badges=()=>g.view(a,seats,true).actions
   g.enter('Nomination','',30)
@@ -785,7 +786,7 @@ test('nomination and yes/no badges show only the current ballot and preserve a n
 test('bots display their nomination and vote before the deadline without rerolling',()=>{
   const g=new Match()
   g.configure([0],{...auto,bots:4})
-  g.start()
+  startPlaying(g)
   g.enter('Nomination','',30)
   for(const phase of ['Nomination','Voting']){
     assert.equal(g.phase,phase)
@@ -800,7 +801,7 @@ test('bots display their nomination and vote before the deadline without rerolli
 
 test('timed-out nomination previews do not create ballots',()=>{
   const g=new Match()
-  g.start()
+  startPlaying(g)
   g.enter('Nomination','',30)
   assert.ok(g.point(0,1,g.token))
   assert.equal(g.view(2,seats,true).actions[0],1)
@@ -864,7 +865,7 @@ test('ghosts without a living Medium do not block the night, including after a d
 test('skip ignores bots and ghosts by day, handles withdrawal and disconnect, and never skips voting',()=>{
   const g=new Match(),ids=[0,1,2,3]
   g.configure(ids,{...auto,bots:3})
-  g.start()
+  startPlaying(g)
   g.roles.fill('Villager');g.roles[0]='Werewolf'
   g.alive[3]=false
   g.enter('Discussion','',300)
@@ -904,7 +905,7 @@ test('players customize their lobby avatar and name, not bots or active seats in
   const view=g.view(0,[0,1],true)
   assert.equal(view.names[1],profile.name)
   assert.deepEqual(view.looks[1],{animal:'Cat',color:3})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   assert.ok(!g.setProfile(1,{...profile,name:'X'}))
   assert.equal(announcement('vi','Mèo Mướp was taken by the pack.'),'Mèo Mướp đã bị sói cắn.')
   assert.equal(announcement('vi','Mèo Mướp is Seer.'),'Mèo Mướp là Tiên tri.')
@@ -927,14 +928,14 @@ test('the five new avatars are available to every player in the room',()=>{
     assert.ok(g.setProfile(id,{name:names[id],animal,color:id}))
     assert.equal(translate('vi',animal),labels[id])
   })
-  g.start()
+  startPlaying(g)
   assert.deepEqual(g.view(5,seats,true).looks.slice(0,5).map(look=>look.animal),animals)
 })
 
 function witchGame(){
   const g=new Match()
   g.configure(seats.slice(0,7),{...auto,custom:{...emptyDeck(),Witch:1,'Wolf Mage':1,Guardian:1,Jester:1,Villager:3}})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   const role=r=>g.roles.indexOf(r)
   return {g,w:role('Witch'),wolf:role('Wolf Mage'),guard:role('Guardian'),j:role('Jester'),v:role('Villager')}
 }
@@ -1023,7 +1024,7 @@ test('Jester heartbreak does not win and a tied vote does not exile the Jester',
 function newRoles(){
   const g=new Match()
   g.configure(seats.slice(0,7),{...auto,custom:{...emptyDeck(),Werewolf:1,Hunter:2,Missionary:1,Enchanter:1,Villager:2}})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   const by=role=>g.living.filter(i=>g.roles[i]===role)
   return {g,w:by('Werewolf')[0],m:by('Missionary')[0],e:by('Enchanter')[0],hunters:by('Hunter'),villagers:by('Villager')}
 }
@@ -1104,7 +1105,7 @@ function killerGame(extra={}){
   const g=new Match()
   const custom={...emptyDeck(),'Alpha Wolf':1,'Serial Killer':1,Witch:1,Villager:3,...extra}
   g.configure(seats.slice(0,6),{...auto,custom})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   const by=role=>g.living.filter(i=>g.roles[i]===role)
   return {g,alpha:by('Alpha Wolf')[0],killer:by('Serial Killer')[0],witch:by('Witch')[0],villagers:by('Villager')}
 }
@@ -1187,7 +1188,7 @@ function detentionGame(officers=1){
   const g=new Match()
   const custom={...emptyDeck(),Werewolf:1,'Alpha Wolf':1,Officer:officers,Medium:1,Witch:1,'Serial Killer':1,Villager:4-officers}
   g.configure(seats.slice(0,9),{...auto,custom})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   const by=role=>g.living.filter(i=>g.roles[i]===role)
   return {g,o:by('Officer')[0],second:by('Officer')[1],m:by('Medium')[0],w:by('Werewolf')[0],a:by('Alpha Wolf')[0],k:by('Serial Killer')[0],witch:by('Witch')[0],v:by('Villager')}
 }
@@ -1322,7 +1323,7 @@ test('Medium selects only present ghosts, revives at dawn before victory and kee
 function priestGame(wolf='Werewolf'){
   const g=new Match()
   g.configure(seats.slice(0,7),{...auto,custom:{...emptyDeck(),Priest:1,[wolf]:1,Hunter:1,Villager:4}})
-  assert.ok(g.start())
+  assert.ok(startPlaying(g))
   const role=r=>g.roles.indexOf(r)
   return {g,p:role('Priest'),w:role(wolf),h:role('Hunter'),v:g.living.filter(i=>g.roles[i]==='Villager')}
 }
@@ -1387,7 +1388,7 @@ test('daytime aiming during a ballot is independent of the nominee and excludes 
   for(const role of ['Priest','Officer']){
     const g=new Match()
     g.configure(seats.slice(0,6),{...auto,custom:{...emptyDeck(),Werewolf:1,[role]:1,Villager:4}})
-    g.start()
+    startPlaying(g)
     const actor=g.roles.indexOf(role)
     const [dead,nominee,other]=g.living.filter(i=>g.roles[i]==='Villager')
     g.alive[dead]=false

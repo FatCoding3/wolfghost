@@ -55,7 +55,7 @@
             {/each}
           </div>
           <button id="choose-cards" onclick={()=>choosing=true}>{t('Choose cards')} →</button>
-          <button class="recommend" aria-pressed={!draft.custom} onclick={()=>draft.custom=null}>
+          <button class="choice-toggle" aria-pressed={!draft.custom} onclick={()=>draft.custom=null}>
             {#if !draft.custom}✓ {/if}{t('Recommend cards')}
           </button>
         </div>
@@ -95,7 +95,7 @@
     <div class="bottom">
       {#if error}<div role="alert">{t(error)}</div>
       {:else if humans+draft.bots<n}<div role="status">{t('Waiting for {name} more',String(n-humans-draft.bots))}</div>{/if}
-      <button class="reset" onclick={()=>draft.durations={...defaultDurations}}>↺ {t('Reset times')}</button>
+      <button onclick={()=>draft.durations={...defaultDurations}}>↺ {t('Reset times')}</button>
       <button class="gold" disabled={!!error} onclick={()=>saveSetup($state.snapshot(draft))}>{t('Apply')}</button>
     </div>
   </div>
@@ -104,7 +104,7 @@
 <style>
   :global(dialog:has(.game-setup)){width:min(810px,96vw);max-width:96vw;max-height:94dvh;padding:0;overflow:hidden;
     background:radial-gradient(ellipse at top left,#23304a,transparent 65%),#111a2d;border-color:#b7a47b80;box-shadow:0 18px 75px #0009}
-  :global(dialog:has(.game-setup) #close){position:absolute;top:14px;right:18px;margin:0;width:36px;height:36px;padding:0;border-radius:50%}
+  :global(dialog:has(.game-setup) #close){position:absolute;top:14px;right:18px}
   .game-setup{display:flex;flex-direction:column;max-height:calc(94dvh - 2px);--pad:24px}
   h2{margin:0;padding:16px var(--pad);font-size:26px;line-height:32px;border-bottom:1px solid #ffedcd22}
   .layout{display:grid;grid-template-columns: minmax(240px, .76fr) 1.24fr;gap:20px;padding:20px var(--pad);overflow:auto}
@@ -116,11 +116,6 @@
   strong{color:#ffda9d;font-variant-numeric:tabular-nums}
   .fan{display:grid;place-items:center;flex:1;min-height:146px;padding-bottom:12px}
   .fan div{grid-area:1/1;width:77px;transform-origin:50% 126%;transform:rotate(var(--angle));filter:drop-shadow(0 3px 5px #0008)}
-  button{margin:0;padding:10px 14px;touch-action:manipulation}
-  #choose-cards{color:#ffdc9e;background:#ffce800f;border-color:#ffd18b88}
-  .recommend{background:transparent;border-color:transparent;font-size:13px;color:#cfdaed}
-  .recommend[aria-pressed=true]{color:#9cd9c6}
-  .recommend:hover,.reset:hover{background:#ffffff0c}
   section{background:linear-gradient(115deg,#566aa426,transparent),#10192c;--accent:#c1c5ff}
   section.day{background:linear-gradient(115deg,#a96f3e20,transparent),#10192c;--accent:#ffcf89}
   h3{color:var(--accent);font-size:17px;gap:9px;margin:0 0 6px}
@@ -128,7 +123,7 @@
   section .row{min-height:49px;font-size:14px}
   section .row+.row{border-top:1px solid #e1ebff12}
   .step{flex:none;background:#09112299;border:1px solid #bccef638;border-radius:12px;padding:2px;text-align:center;font-variant-numeric:tabular-nums}
-  .step button{display:grid;place-items:center;width:35px;height:34px;padding:0;border:0;border-radius:9px;color:var(--accent,#ffd18b);background:#ffffff0f}
+  .step button{display:grid;place-items:center;width:35px;height:34px;padding:0;border:0;border-radius:9px;box-shadow:none;color:var(--accent,#ffd18b);background:#ffffff0f}
   .step svg{width:16px}
   .step button:enabled:hover{background:#ffffff24}
   .step button:enabled:active{background:#ffffff38;transform:scale(.93)}
@@ -143,8 +138,6 @@
   .bottom{justify-content:flex-end;gap:12px;padding:14px var(--pad);border-top:1px solid #ffedcd22;background:#0f182a}
   .bottom div{margin-right:auto;font-size:13px;color:#ffda9d}
   .bottom [role=alert]{color:#ffa694}
-  .gold{min-width:140px;padding:12px}
-  .reset{color:#c8d2e4;background:transparent;border-color:transparent}
   @media(max-width:710px){
     .game-setup{--pad:14px}
     h2{font-size:22px;padding-block:10px}

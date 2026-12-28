@@ -3,6 +3,9 @@ import {roles} from './deck.ts'
 export type Language='en'|'vi'
 
 const vi={
+  'Reveal':'Lật bài','Your role':'Vai trò của bạn','Ready':'Sẵn sàng',
+  'Waiting for players':'Chờ người chơi khác','Back to game':'Trở lại ván',
+  'Ready players':'Đã sẵn sàng',
   'Profile saved for this visit only.':'Chỉ lưu nhân vật cho lần chơi này.',
   'Play with bots':'Chơi với bot',
   'Character':'Nhân vật','Player name':'Tên người chơi','Outfit color':'Màu áo','Avatar':'Diện mạo',
@@ -81,7 +84,7 @@ const vi={
   'Win when no Serial Killers remain and wolves equal or outnumber all other survivors.':'Thắng khi không còn Kẻ giết người và số sói bằng hoặc nhiều hơn số người còn lại.',
   'Share the code privately. Anyone with it can join. In Game settings, choose cards, add bots and set timers. Start with 5–16 players.':'Chỉ chia sẻ mã riêng tư. Ai có mã đều có thể vào. Trong Cài đặt ván, bạn có thể chọn bài, thêm bot và chỉnh thời gian. Bắt đầu khi có 5–16 người.',
   'Enter the six-character code to join or wait for a seat.':'Nhập mã phòng 6 ký tự để vào hoặc chờ có chỗ.',
-  'Check the deck to learn which roles are in play. You receive a private role card at the start.':'Mở Bộ bài để xem các vai trong ván. Khi bắt đầu, bạn nhận một lá bài riêng.',
+  'Check the deck to see which roles are in play. Read your card and select Ready. The first night starts when everyone is ready. Select the card at the bottom left to review it.':'Mở Bộ bài để xem các vai trong ván. Đọc lá bài của bạn rồi nhấn Sẵn sàng. Đêm đầu tiên bắt đầu khi tất cả đã sẵn sàng. Nhấn lá bài ở góc dưới bên trái để xem lại.',
   'On the first night, Cupid pairs two others. Missing choices are random.':'Đêm đầu, Thần tình yêu chọn hai người khác. Hết giờ, trò chơi chọn ngẫu nhiên người còn thiếu.',
   'Lovers know each other’s roles, keep their teams and die together. They talk privately each night while alive.':'Cặp đôi biết vai trò của nhau, giữ nguyên phe và chết cùng nhau. Khi cả hai còn sống, họ trò chuyện riêng mỗi đêm.',
   'Wolves hunt, Seers inspect and Guardians protect at the same time. Tied hunts are decided at random.':'Sói chọn con mồi, Tiên tri soi và Bảo vệ cứu người cùng lúc. Khi sói hòa phiếu, trò chơi chọn ngẫu nhiên trong các mục tiêu dẫn đầu.',
@@ -107,6 +110,7 @@ const vi={
   'Cupid pairing':'Thần tình yêu ghép đôi','Lovers’ chat':'Cặp đôi trò chuyện',
   'Shared night turn':'Lượt đêm chung','Voting per nominee':'Bình chọn mỗi người',
   'Enter whole seconds from 1 to 3600.':'Nhập số giây nguyên từ 1 đến 3600.',
+  'View your role':'Xem vai trò của bạn',
   'Bots':'Bot','Role cards':'Thẻ nhân vật','Recommend cards':'Gợi ý bộ bài','Apply':'Áp dụng',
   'Waiting for {name} more':'Cần thêm {name} người chơi',
   'Deal exactly one card per player.':'Tổng số thẻ phải bằng số người chơi.',
@@ -174,7 +178,7 @@ const vi={
   'Could not join. Check the code and try again.':'Không thể vào phòng. Kiểm tra mã và thử lại.',
   'Room service unavailable. Try again.':'Không thể tạo mã phòng. Hãy thử lại.',
   'Close':'Đóng','{name} chat':'Trò chuyện · {name}','No messages yet.':'Chưa có tin nhắn.',
-  'Chat paused':'Tạm dừng trò chuyện','Message':'Tin nhắn','Send':'Gửi',
+  'Press Enter to type':'Nhấn Enter để nhập','Chat paused':'Tạm dừng trò chuyện','Message':'Tin nhắn','Send':'Gửi',
   'You can speak':'Bạn có thể nói','Listen only':'Chỉ nghe','Disconnect microphone':'Ngắt kết nối mic',
   'Enable microphone':'Bật mic','Microphone mode':'Chế độ mic','Toggle':'Bật / tắt','Hold to speak':'Giữ để nói',
   'Mix four loudest speakers per listener':'Chỉ phát bốn giọng to nhất cho mỗi người nghe',

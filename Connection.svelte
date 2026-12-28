@@ -23,7 +23,7 @@
 {:else if invitation.status==='ready'}
   <label for="code">{t('Room code')}</label>
   <input id="code" bind:this={box} value={invitation.code} readonly onclick={()=>box?.select()}/>
-  <button onclick={copy}>{copied||t('Copy code')}</button>
+  <button class="gold" onclick={copy}>{copied||t('Copy code')}</button>
   <p class="note">{t('Anyone with this code can join until you disconnect.')}</p>
 {:else if invitation.status==='input'}
   <form onsubmit={e=>{e.preventDefault();copied='';void openInvitation(password,code);password=''}}>
@@ -34,10 +34,12 @@
       <label for="code">{t('Room code')}</label>
       <input id="code" bind:this={box} bind:value={code} maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"/>
     {/if}
-    <button class="gold" disabled={host?!password.trim():!normalizeCode(code)}>{t(host?'Invite player':'Connect')}</button>
-    {#if !host}
-      <button type="button" disabled={!normalizeCode(code)} onclick={()=>openInvitation('',code,true)}>{t('Enter waiting room')}</button>
-    {/if}
+    <div class="actions">
+      <button class="gold" disabled={host?!password.trim():!normalizeCode(code)}>{t(host?'Invite player':'Connect')}</button>
+      {#if !host}
+        <button type="button" disabled={!normalizeCode(code)} onclick={()=>openInvitation('',code,true)}>{t('Enter waiting room')}</button>
+      {/if}
+    </div>
   </form>
 {:else if invitation.status==='waiting'}
   <p>{t('Room code')} · <strong>{invitation.code}</strong></p>
@@ -50,5 +52,7 @@
   <p role="status">{t('Connecting…')}</p>
 {/if}
 <style>
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .actions button{flex:auto}
   #code{text-align:center;letter-spacing:.18em;font:bold 24px monospace;text-transform:uppercase;color:#ffda9d}
 </style>
