@@ -158,7 +158,6 @@ const vi={
   'Connect':'Kết nối','Copy code':'Sao chép mã','Enter answer':'Nhập mã phản hồi',
   'Preparing connection…':'Đang chuẩn bị kết nối…',
   'Connecting… If this stalls, try the same Wi-Fi network.':'Đang kết nối… Nếu chờ quá lâu, hãy thử dùng chung mạng Wi-Fi.',
-  'Direct WebRTC works best on the same Wi-Fi. Share codes only with trusted players. They contain network details. The host can see roles and receives all voice streams.':'WebRTC kết nối trực tiếp tốt nhất khi dùng chung Wi-Fi. Mã chứa thông tin mạng, nên chỉ chia sẻ với người bạn tin tưởng. Chủ phòng có thể xem vai trò và nhận âm thanh từ tất cả người chơi.',
   'Close':'Đóng','{name} chat':'Trò chuyện · {name}','No messages yet.':'Chưa có tin nhắn.',
   'Chat paused':'Tạm dừng trò chuyện','Message':'Tin nhắn','Send':'Gửi',
   'You can speak':'Bạn có thể nói','Listen only':'Chỉ nghe','Disconnect microphone':'Ngắt kết nối mic',

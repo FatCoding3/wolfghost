@@ -29,4 +29,3 @@
 {:else if ui.step!=='failed'}
   <p role="status">{t(ui.step==='preparing'?'Preparing connection…':'Connecting… If this stalls, try the same Wi-Fi network.')}</p>
 {/if}
-<p class="note">{t('Direct WebRTC works best on the same Wi-Fi. Share codes only with trusted players. They contain network details. The host can see roles and receives all voice streams.')}</p>
