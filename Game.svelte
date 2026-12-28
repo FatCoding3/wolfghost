@@ -6,13 +6,10 @@
   import Notice from './Notice.svelte'
   import {finished,spare} from './match'
   let s=$derived(ui.view)
-  let resultNotice=$state.raw<typeof s.waterResult|{secret:string}>()
+  let resultNotice=$state.raw<typeof s.waterResult>()
   let resultBanner=$state<HTMLDivElement>()
-  let lastInspection:number|undefined
   let lastVictim:number|undefined
   $effect(()=>{
-    if(s.secret&&s.inspectedNight!==lastInspection)resultNotice={secret:s.secret}
-    lastInspection=s.inspectedNight
     const result=s.waterResult
     if(result&&result.victim!==lastVictim)resultNotice=result
     lastVictim=result?.victim
@@ -114,11 +111,7 @@
   onkeydown={e=>{if(e.key==='Enter'&&!ui.chatOpen&&!e.repeat&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLInputElement)&&!e.isComposing)act()}}/>
 {#if resultNotice}
   <div bind:this={resultBanner} class="result-banner" popover="manual" role="status">
-    {#if 'secret' in resultNotice}
-      {t('Seer')} · <Notice line={resultNotice.secret}/>
-    {:else}
-      <Notice message={resultNotice.wolf?'{name} was a wolf and died from holy water.':'{name} threw holy water at the wrong person and died of shame.'} name={s.names[resultNotice.victim]}/>
-    {/if}
+    <Notice message={resultNotice.wolf?'{name} was a wolf and died from holy water.':'{name} threw holy water at the wrong person and died of shame.'} name={s.names[resultNotice.victim]}/>
   </div>
 {/if}
 <section id="phase">

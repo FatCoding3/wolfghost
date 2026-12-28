@@ -56,7 +56,10 @@
           </div>
           <button id="choose-cards" onclick={()=>choosing=true}>{t('Choose cards')} →</button>
           <button class="choice-toggle" aria-pressed={!draft.custom} onclick={()=>draft.custom=null}>
-            {#if !draft.custom}✓ {/if}{t('Recommend cards')}
+            {#if !draft.custom}
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 10.5 7.5 15.5 17.5 4.5"/></svg>
+            {/if}
+            {t('Recommend cards')}
           </button>
         </div>
       </div>
@@ -112,6 +115,7 @@
   .row,.bottom,h3,.step,.value{display:flex;align-items:center}
   .row{justify-content:space-between;gap:8px}
   .bots,.deck,section{border-radius:15px;border:1px solid #c6dcff21;background:#0d162980;padding:14px 18px}
+  .deck .choice-toggle{display:flex;align-items:center;justify-content:center;gap:8px}
   .deck{display:flex;flex-direction:column;flex:1;gap:8px;background:radial-gradient(ellipse at 50% 44%,#56394c66,transparent 70%),#0d162980}
   strong{color:#ffda9d;font-variant-numeric:tabular-nums}
   .fan{display:grid;place-items:center;flex:1;min-height:146px;padding-bottom:12px}
@@ -124,6 +128,7 @@
   section .row+.row{border-top:1px solid #e1ebff12}
   .step{flex:none;background:#09112299;border:1px solid #bccef638;border-radius:12px;padding:2px;text-align:center;font-variant-numeric:tabular-nums}
   .step button{display:grid;place-items:center;width:35px;height:34px;padding:0;border:0;border-radius:9px;box-shadow:none;color:var(--accent,#ffd18b);background:#ffffff0f}
+  .choice-toggle svg{flex:none;width:18px;height:18px;stroke-width:2.8}
   .step svg{width:16px}
   .step button:enabled:hover{background:#ffffff24}
   .step button:enabled:active{background:#ffffff38;transform:scale(.93)}

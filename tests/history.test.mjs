@@ -31,7 +31,6 @@ test('history keeps all report rows across turns, without replaying snapshots, a
   advance(g)
   const vote=view(g)
   for(const id of g.living)g.choose(id,5,g.token)
-  advance(g)
   const second=view(g)
   rows=updateHistory(rows,vote,second)
   assert.equal(rows.length,3)

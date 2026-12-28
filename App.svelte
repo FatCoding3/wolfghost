@@ -52,8 +52,10 @@
   onMount(()=>{
     const dispose=initialize(canvas)
     document.addEventListener('pointerlockchange',lockChanged)
+    canvas.addEventListener('click',retryLook,true)
     return ()=>{
       document.removeEventListener('pointerlockchange',lockChanged)
+      canvas.removeEventListener('click',retryLook,true)
       release()
       stopInvitation()
       dispose?.()
@@ -67,25 +69,37 @@
   function release(){
     if(document.pointerLockElement===canvas)document.exitPointerLock()
   }
+  let resumeLook:'start'|'restore'|null=null
   function lockChanged(){
     ui.locked=document.pointerLockElement===canvas
     if(ui.locked){
+      resumeLook=playing&&!canLock?'restore':null
       if(!canLock)release()
-    }
+    }else restoreLook()
   }
-  let resumeLook=false
-  $effect(()=>{
+  // Remember the lock before a modal takes focus. Restore only after it unmounts.
+  $effect.pre(()=>{
     if(!playing){
-      resumeLook=revealing&&ui.settings.mouseLook&&matchMedia('(pointer:fine)').matches
+      resumeLook=revealing&&ui.settings.mouseLook&&matchMedia('(pointer:fine)').matches?'start':null
       release()
-    }else if(ui.panel||ui.chatOpen){
-      if(document.pointerLockElement===canvas)resumeLook=true
+    }else if(!canLock&&document.pointerLockElement===canvas){
+      resumeLook='restore'
       release()
-    }else if(resumeLook){
-      resumeLook=false
-      if(document.hasFocus())lock()
     }
   })
+  function restoreLook(){
+    if(!canLock||!resumeLook||!document.hasFocus())return
+    if(resumeLook==='start')resumeLook=null
+    lock()
+  }
+  $effect(restoreLook)
+  function retryLook(e:MouseEvent){
+    // Some browsers require a fresh gesture after a timed dismissal.
+    if(resumeLook!=='restore'||!canLock||document.pointerLockElement||e.button!==0)return
+    resumeLook=null
+    e.stopPropagation()
+    lock()
+  }
   function lock(){
     if(!canLock||document.pointerLockElement||!canvas.requestPointerLock)return
     try{
@@ -102,7 +116,8 @@
     }
   }
   function toggleLook(){
-    if(ui.chatOpen){ui.chatOpen=false;resumeLook=false}
+    resumeLook=null
+    if(ui.chatOpen)ui.chatOpen=false
 
     if(document.pointerLockElement===canvas)release()
     else lock()
@@ -124,7 +139,10 @@
     }
     if(e.repeat||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return
     if(e.target instanceof HTMLInputElement&&!['checkbox','range'].includes(e.target.type))return
-    if(e.key==='Escape'&&ui.locked)release()
+    if(e.key==='Escape'&&canLock){
+      resumeLook=null
+      release()
+    }
     if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
     const key=e.key.toUpperCase()
     if(ui.panel){
@@ -174,7 +192,7 @@
 </script>
 
 <ButtonLabel/>
-<svelte:window onwheel={zoom} onkeydown={keydown} onkeyup={e=>{if(e.key.toUpperCase()==='M')press(false)}} onblur={()=>{press(false);release()}}/>
+<svelte:window onfocus={restoreLook} onwheel={zoom} onkeydown={keydown} onkeyup={e=>{if(e.key.toUpperCase()==='M')press(false)}} onblur={()=>{press(false);release()}}/>
 <canvas bind:this={canvas} id="scene" aria-label={t('Look around the campfire')}></canvas>
 <div class={{home:ui.menu&&!ui.watch,lobby:!ui.menu&&lobby}}>
   {#if ui.watch}

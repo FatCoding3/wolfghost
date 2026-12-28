@@ -13,7 +13,7 @@ import {Link} from './network'
 import {translate,type TextKey} from './i18n'
 
 
-type Panel='history'|'hunterNotice'|'report'|'role'|'dayAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
+type Panel='prediction'|'history'|'hunterNotice'|'report'|'role'|'dayAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
 export const panelKeys:Partial<Record<NonNullable<Panel>,string>>={
   history:'J',settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',dayAction:'R'
 }
@@ -244,8 +244,11 @@ function receive(view:View){
   if(ui.panel==='report'&&view.phase!==old.phase)closePanel()
   if(ui.panel==='hunterNotice'&&!view.shotByHunter&&view.hunter<0)closePanel()
   if(hunterNotice(old,view))show('hunterNotice')
-  if((view.nightEvents.length&&!old.nightEvents.length&&(old.phase==='Night'||old.phase==='Hunter shot'))||
-     (view.dayEvents.length&&!old.dayEvents.length))show('report')
+  if(view.role==='Seer'&&view.secret&&view.inspectedNight!==old.inspectedNight)show('prediction')
+  // A last-second inspection is shown before the public dawn report.
+  if(ui.panel!=='prediction'&&(
+    (view.nightEvents.length&&!old.nightEvents.length&&(old.phase==='Night'||old.phase==='Hunter shot'))||
+    (view.dayEvents.length&&!old.dayEvents.length)))show('report')
   scene.customize(view)
   ui.view=view;ui.menu=false
   deadline=view.remaining?Date.now()+view.remaining:0
@@ -289,6 +292,11 @@ export function useDayAction(){
 export function decideHeal(save:boolean){
   if(ui.panel!=='heal'||!ui.view.potions?.askHeal||!ui.seconds)return
   submit({heal:save,token:ui.view.token})
+}
+export function finishPrediction(){
+  if(ui.panel!=='prediction')return
+  if(ui.view.nightEvents.length)show('report')
+  else closePanel()
 }
 export function finishReport(){
   if(ui.panel!=='report')return

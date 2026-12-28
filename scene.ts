@@ -967,8 +967,8 @@ function landscape(scene:T.Scene,treePlane:T.Plane){
   return (t:number,night:boolean)=>{
     const blend=winter(t,night)
     light.color.setHex(0xffb879).lerp(fireRed,blend)
-    light.distance=14-5*blend
-    light.intensity=(13+13*blend)*(1+.09*Math.sin(t*13))
+    light.distance=14-6.5*blend
+    light.intensity=(13+4*blend)*(1+.09*Math.sin(t*13))
     flames.forEach((f,i)=>{f.scale.y=.45+Math.sin(i*1.8+t*5)*.19+(i%4)*.136})
     for(let i=0;i<48;i++){
       const age=(t*.45+i*.689)%1

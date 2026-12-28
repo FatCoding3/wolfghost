@@ -23,7 +23,7 @@ function expire(g,seconds){
   assert.equal(g.tick(g.roster,g.deadline-1),false)
   assert.equal(g.tick(g.roster,g.deadline),true)
 }
-test('full night, five-minute discussion, nominations and one full ballot per nominee',()=>{
+test('full night, five-minute discussion, nominations and one ballot per nominee',()=>{
   const g=new Match()
   startPlaying(g)
   const [a,b,c]=g.living.filter(i=>g.roles[i]==='Villager')
@@ -62,11 +62,12 @@ test('full night, five-minute discussion, nominations and one full ballot per no
     assert.equal(g.alive[a],true)
     assert.deepEqual(g.view(speaker,seats,true).targets,[speaker])
     assert.ok(!g.choose(c,speaker,g.token))
+    const ballot=g.token
     for(const id of g.living){
-      assert.ok(g.choose(id,speaker===a?a:-1,g.token))
-      assert.ok(!g.choose(id,speaker,g.token))
+      assert.ok(g.choose(id,speaker===a?a:-1,ballot))
+      assert.ok(!g.choose(id,speaker,ballot))
     }
-    expire(g,30)
+    assert.notEqual(g.token,ballot)
   }
   assert.equal(g.phase,'Night')
   assert.equal(g.day,2)
@@ -339,7 +340,6 @@ test('only a direct exile gives the Jester an immediate solo win, even on later 
     assert.ok(g.choose(g.living.find(i=>i!==id),id,g.token))
     expire(g,30)
     for(const voter of g.living)assert.ok(g.choose(voter,id,g.token))
-    expire(g,30)
     assert.ok(finished(g.phase))
     assert.equal(g.phase,'Jester wins')
     assert.ok(announcement('vi',g.news).includes(names[id]))
@@ -1012,7 +1012,6 @@ test('Jester heartbreak does not win and a tied vote does not exile the Jester',
   expire(g,30)
   for(let k=0;k<2;k++){
     for(const i of g.living)g.choose(i,g.accused,g.token)
-    expire(g,30)
   }
   assert.ok(g.alive[j]&&g.alive[v])
   g.lovers=[v,j]
@@ -1051,7 +1050,6 @@ test('an exiled Hunter can let the shot expire and continue to night',()=>{
   g.choose(g.living.find(i=>i!==a),a,g.token)
   g.tick(g.roster,Infinity)
   for(const i of g.living)g.choose(i,a,g.token)
-  g.tick(g.roster,Infinity)
   assert.equal(g.phase,'Hunter shot')
   g.tick(g.roster,Infinity)
   assert.equal(g.phase,'Night')
@@ -1255,10 +1253,10 @@ test('an Officer can schedule after voting and an exiled target costs no charge'
   g.choose(o,target,g.token)
   g.tick(g.roster,Infinity)
   assert.equal(g.phase,'Voting')
-  for(const i of g.living)g.choose(i,target,g.token)
+  for(const i of g.living)if(i!==target)g.choose(i,target,g.token)
   assert.ok(g.scheduleDetention(o,target,g.token))
   assert.equal(g.view(o,g.roster,true).choice,target)
-  g.tick(g.roster,Infinity)
+  assert.ok(g.choose(target,target,g.token))
   assert.equal(g.nightStep,'Hunt')
   assert.equal(g.alive[target],false)
   assert.equal(g.view(o,g.roster,true).arrestsLeft,2)
@@ -1484,4 +1482,44 @@ test('restricted roles can nominate themselves but cannot use their skills on th
     g.tick(g.roster,Infinity)
     assert.deepEqual(g.view(0,g.roster,true).nominees,g.living)
   }
+})
+
+test('a mixed ballot waits for the nominee, then advances on the final No or disconnect',()=>{
+  for(const disconnect of [false,true]){
+    const g=new Match()
+    startPlaying(g)
+    const [a,b,last]=g.living.filter(i=>g.roles[i]==='Villager')
+    g.enter('Nomination','',30)
+    g.choose(a,a,g.token)
+    g.choose(b,b,g.token)
+    expire(g,30)
+    const ballot=g.token
+    const pending=disconnect?last:a
+    for(const i of g.living)if(i!==pending)assert.ok(g.choose(i,i===b?a:-1,ballot))
+    assert.equal(g.accused,a)
+    assert.equal(g.token,ballot)
+    if(disconnect)g.disconnect(last,seats.filter(i=>i!==last))
+    else assert.ok(g.choose(a,-1,ballot))
+    assert.equal(g.phase,'Voting')
+    assert.equal(g.accused,b)
+    assert.equal(g.choices.size,0)
+    assert.equal(g.choose(b,-1,ballot),false)
+    for(const i of g.living)assert.ok(g.choose(i,-1,g.token))
+    assert.equal(g.phase,'Night')
+  }
+})
+
+test('pending bot votes resolve immediately after the last human vote',()=>{
+  const g=new Match()
+  g.configure([0],{...auto,bots:4})
+  startPlaying(g)
+  g.enter('Nomination','',30)
+  assert.ok(g.choose(0,0,g.token))
+  g.tick([0],Infinity)
+  const ballot=g.token
+  assert.equal(g.phase,'Voting')
+  assert.equal(g.choices.size,0)
+  assert.ok(g.choose(0,-1,ballot,[0]))
+  assert.notEqual(g.token,ballot)
+  assert.equal(g.choose(0,-1,ballot,[0]),false)
 })

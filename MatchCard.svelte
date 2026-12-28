@@ -12,12 +12,10 @@
 </script>
 
 <button id="role" class={{ghost}} aria-haspopup="dialog" onclick={()=>show('role')}
-  title={t('View your role')} aria-label={t('View your role')+' · '+name+(ghost?' · '+t('Ghost'):'')}>
+  title={t('View your role')} aria-label={t('View your role')+' · '+name}>
   <RoleArt {role}/>
   <span class={{long:name.length>10}}>{name}</span>
-  {#if ghost}
-    <b>{t('Ghost')}</b>
-  {:else if hasInfo}
+  {#if !ghost&&hasInfo}
     <i aria-hidden="true"></i>
   {/if}
 </button>
@@ -29,9 +27,7 @@
   span{position:absolute;inset:75% 6% 8%;display:grid;place-items:center;text-wrap:balance;
     font:bold 14cqw/1 Georgia,"Times New Roman",serif}
   span.long{font-size:11.8cqw}
-  i,b{position:absolute;border:1px solid #ffe2a4;box-shadow:0 2px 6px #03091599;border-radius:12px}
-  i{top:-3px;right:-3px;background:#ffc25f;width:11px;height:11px}
-  b{top:-6px;left:50%;transform:translateX(-50%);background:#142a40;border-color:#91e4ff;
-    color:#bcf6ff;padding:2px 7px;white-space:nowrap;font-size:11px}
+  i{position:absolute;border:1px solid #ffe2a4;box-shadow:0 2px 6px #03091599;border-radius:12px;
+    top:-3px;right:-3px;background:#ffc25f;width:11px;height:11px}
   .ghost :global(svg){filter:grayscale(.8) brightness(.8)}
 </style>

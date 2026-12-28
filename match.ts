@@ -237,7 +237,7 @@ export class Match {
       return
     }
     if(!this.alive[id]){
-      this.advanceIfUnanimous(humans)
+      this.advanceIfReady(humans)
       return
     }
     this.eliminate(id,true)
@@ -260,7 +260,7 @@ export class Match {
     }else if(this.phase==='Night'&&this.nightStep==='Lovers'&&this.lovers.includes(id)){
       this.beforeHunt()
     }else if(this.phase==='Voting'&&!this.alive[this.accused])this.nextBallot()
-    this.advanceIfUnanimous(humans)
+    this.advanceIfReady(humans)
   }
   private canThrow(id:number){
     return this.daytime()&&
@@ -292,7 +292,7 @@ export class Match {
     }
     for(const id of this.skips)if(!this.alive[id])this.skips.delete(id)
     if(this.phase==='Voting'&&!this.alive[this.accused])this.nextBallot()
-    else this.advanceIfUnanimous(humans)
+    else this.advanceIfReady(humans)
   }
   private resolveDeaths(next:'Discussion'|'Night',news:string){
     this.news=news
@@ -390,7 +390,7 @@ export class Match {
     if(token!==this.token||Date.now()>=this.deadline||typeof save!=='boolean'||
       !this.witchTurn(id)||this.spentHeal.has(id)||this.healing.has(id))return false
     this.healing.set(id,save)
-    this.advanceIfUnanimous(humans)
+    this.advanceIfReady(humans)
     return true
   }
   private skipParticipants(humans:number[]){
@@ -416,11 +416,17 @@ export class Match {
        this.skips.has(id)===enabled||!this.skipParticipants(humans).includes(id))return false
     if(enabled)this.skips.add(id)
     else this.skips.delete(id)
-    this.advanceIfUnanimous(humans)
+    this.advanceIfReady(humans)
     return true
   }
-  private advanceIfUnanimous(humans:number[]){
-    if(!this.deadline||!this.skips.size)return
+  private advanceIfReady(humans:number[]){
+    if(!this.deadline)return
+    if(this.phase==='Voting'){
+      // finishTurn casts any pending bot votes before tallying the ballot.
+      if(this.living.every(i=>this.choices.has(i)||this.bots.includes(i)))this.finishTurn()
+      return
+    }
+    if(!this.skips.size)return
     const participants=this.skipParticipants(humans)
     for(const id of this.skips)if(!participants.includes(id))this.skips.delete(id)
     if(this.skips.size&&participants.every(id=>this.skips.has(id)))this.finishTurn()
@@ -486,7 +492,7 @@ export class Match {
     else this.pointing.delete(i)
     if(this.phase==='Night'&&this.nightStep==='Pairing')this.lovers.push(v)
     else this.recordChoice(i,v)
-    this.advanceIfUnanimous(humans)
+    this.advanceIfReady(humans)
     return true
   }
   view(i:number,humans:number[],online:boolean){
@@ -676,7 +682,9 @@ export class Match {
         this.deadline-now<=this.setup.durations[this.phase]*500){
       const before=this.choices.size
       this.botChoices()
-      return this.choices.size!==before
+      if(this.choices.size===before)return false
+      if(this.phase==='Voting')this.advanceIfReady(_humans)
+      return true
     }
     if(!this.deadline||now<this.deadline)return false
     this.finishTurn()

@@ -38,7 +38,7 @@ export function winterSky(scene:T.Scene,random:()=>number){
         day=mix(day,vec3(.033,.061,.11),smoothstep(.28,.85,y));
         vec3 twilight=mix(vec3(1.,.32,.095),vec3(.17,.054,.17),smoothstep(.04,.32,y));
         twilight=mix(twilight,vec3(.017,.015,.08),smoothstep(.25,.66,y));
-        vec3 midnight=mix(vec3(.057,.0025,.009),vec3(.006,.0008,.008),smoothstep(0.,.36,y));
+        vec3 midnight=mix(vec3(.023,.0013,.006),vec3(.003,.0005,.005),smoothstep(0.,.36,y));
         midnight=mix(midnight,vec3(.001,.0004,.004),smoothstep(.3,.8,y));
         vec3 col=mix(mix(day,twilight,dusk),midnight,dark);
         if(dusk<1.){
@@ -58,7 +58,7 @@ export function winterSky(scene:T.Scene,random:()=>number){
         if(dark>0.){
           vec3 axis=lunarAxis;
           float r=length(d-axis);
-          col+=vec3(.68,.012,.014)*exp(-15.*r)*dark;
+          col+=vec3(.5,.009,.012)*exp(-17.*r)*dark;
           if(r<.083){
             vec3 right=normalize(cross(axis,vec3(0.,1.,0.)));
             vec2 p=vec2(dot(d,right),dot(d,cross(right,axis)))/.08;
@@ -99,7 +99,7 @@ export function winterSky(scene:T.Scene,random:()=>number){
   const sun=new T.DirectionalLight()
   scene.add(hemi,sun)
   const sunset=new T.Color(0xffab78),haze=new T.Color(0xd58380)
-  const moonlight=new T.Color(0xff253b),mist=new T.Color(0x410e20)
+  const moonlight=new T.Color(0xff253b),mist=new T.Color(0x290b19)
   const skyRed=new T.Color(0xff6077),groundRed=new T.Color(0x933653)
   let progress=0,previous:number|undefined
   // Switch sides only at rest or below the horizon. A skipped transition
@@ -134,9 +134,9 @@ export function winterSky(scene:T.Scene,random:()=>number){
     fog.color.setHex(0x98acb9).lerp(haze,dusk).lerp(mist,red)
     hemi.color.setHex(0xd7e3f2).lerp(sunset,dusk).lerp(skyRed,red)
     hemi.groundColor.setHex(0x91a7c2).lerp(groundRed,blend)
-    hemi.intensity=T.MathUtils.lerp(1.55,.19,blend)
+    hemi.intensity=T.MathUtils.lerp(1.55,.095,blend)
     sun.color.setHex(0xfff5de).lerp(sunset,dusk).lerp(moonlight,red)
-    sun.intensity=1.14-.66*dusk-.1*red
+    sun.intensity=1.14-.66*dusk-.3*red
     return blend
   }
 }

@@ -4,20 +4,21 @@
   import {spare} from './match'
   import {statusIconUrl} from './statusIcons'
   import {eventSeconds} from './nightEvents'
-  import {t,ui,panelKeys,dismissPanel,choose,decideHeal,aimDayAction,useDayAction,actionKey} from './session.svelte'
+  import {t,ui,panelKeys,dismissPanel,finishPrediction,choose,decideHeal,aimDayAction,useDayAction,actionKey} from './session.svelte'
   import DeckView from './DeckView.svelte'
   import Setup from "./Setup.svelte"
   import History from './History.svelte'
   import Help from './Help.svelte'
   import Profile from './Profile.svelte'
+  import ReportCard from './ReportCard.svelte'
   import NightReport from './NightReport.svelte'
   import RoleReveal from './RoleReveal.svelte'
   import Settings from './Settings.svelte'
   import Connection from './Connection.svelte'
-  const titles={history:'Event history',hunterNotice:'Hunter shot',report:'Night report',role:'Your role',dayAction:'Holy water',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"Game settings",settings:'Settings',help:'How to play',disconnected:'Host disconnected',connect:'Connect'} as const
+  const titles={prediction:'Prediction result',history:'Event history',hunterNotice:'Hunter shot',report:'Night report',role:'Your role',dayAction:'Holy water',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"Game settings",settings:'Settings',help:'How to play',disconnected:'Host disconnected',connect:'Connect'} as const
   let panel:HTMLDialogElement
   let s=$derived(ui.view)
-  let mandatory=$derived(ui.panel==='report'||ui.panel==='heal'||s.phase==='Reveal')
+  let mandatory=$derived(ui.panel==='prediction'||ui.panel==='report'||ui.panel==='heal'||s.phase==='Reveal')
   function dismiss(e:Event){
     if(mandatory){e.preventDefault();return}
     dismissPanel()
@@ -33,7 +34,7 @@
 </script>
 <dialog class={{utility:ui.panel==='connect'||ui.panel==='disconnected'}} bind:this={panel} closedby={mandatory?'none':'closerequest'} oncancel={dismiss} aria-label={t(ui.panel==='report'&&s.dayEvents.length?'Day report':ui.panel==='dayAction'&&s.role==='Officer'?'Detention':ui.panel?titles[ui.panel]:'Menu')}>
   {#if ui.panel!=='confirm'&&ui.panel!=='dayAction'&&!mandatory}
-    <button id="close" class="close" aria-label={t('Close')} onclick={dismiss}>×</button>
+    <button id="close" class="close" aria-label={t('Close')} onclick={dismiss}></button>
   {/if}
   {#if ui.panel==='history'}
     <History/>
@@ -45,6 +46,11 @@
       <div class="countdown" style:animation-duration={eventSeconds+'s'}></div>
       <button class="gold" onclick={dismiss}>{t('Confirm')}</button>
     </section>
+  {:else if ui.panel==='prediction'}
+    <ReportCard heading={t('Seer')+' · '+t('Night {name}',String(s.inspectedNight))}
+      title={t('Prediction result')} icons={['prediction']} accent="#d7b5ff" last={!s.nightEvents.length} next={finishPrediction}>
+      <Notice line={s.secret}/>
+    </ReportCard>
   {:else if ui.panel==='report'}
     <NightReport/>
   {:else if ui.panel==='role'}

@@ -130,7 +130,6 @@ function voteOut(g,target){
   assert.ok(g.choose(0,target,g.token))
   advance(g)
   for(const id of g.living)assert.ok(g.choose(id,target,g.token))
-  advance(g)
 }
 
 test('the day report waits for chained Hunter shots and preserves the hanging and role',()=>{

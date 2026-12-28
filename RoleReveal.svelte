@@ -31,7 +31,7 @@
     <div class="copy">
       {#if dealing}<div class="eyebrow">{t('Your role')}</div>{/if}
       <h2>{name}</h2>
-      <div class="team">{t(side)}{!s.alive[s.id]&&s.hunter!==s.id?' · '+t('Ghost'):''}</div>
+      <div class="team">{t(side)}</div>
       <p>{t(descriptions[role])}</p>
       <div class="notes"><RoleNotes/></div>
       {#if dealing}
