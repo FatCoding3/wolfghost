@@ -1403,3 +1403,14 @@ test('daytime aiming during a ballot is independent of the nominee and excludes 
     assert.ok(selectable(g.view(actor,g.roster,true),other))
   }
 })
+
+import {roomCode,normalizeCode} from '../room.ts'
+test('room codes have six unambiguous characters and accept lowercase input',()=>{
+  for(let i=0;i<100;i++){
+    const code=roomCode()
+    assert.match(code,/^[A-HJ-NP-Z2-9]{6}$/)
+    assert.equal(normalizeCode(' '+code.toLowerCase()+' '),code)
+  }
+  for(const invalid of ['','ABCDE','ABCD234','ABCD01','ABCDIO','AB CDE','ABC-23'])
+    assert.equal(normalizeCode(invalid),'')
+})

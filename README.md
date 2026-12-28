@@ -50,10 +50,10 @@ Camera mode, automatic mouse look at match start, look sensitivity, vertical inv
 
 ## Play with friends
 
-1. Everyone opens their own copy, preferably on the same Wi-Fi. For mobile or if microphone access is denied on local files, serve the static files in `dist/` over HTTPS. No application backend is required.
-2. On a fast device, select **Host game → Invite player**. Share that invitation privately with one guest.
-3. The guest selects **Join game**, pastes the invitation, selects **Connect** and sends the answer back. The host selects **Enter answer**, pastes the answer and selects **Connect**.
-4. Guests wait in the lobby and can use chat and voice before the game. Repeat with a fresh invitation for each guest. Use **Game settings (F)** to set the duration of each turn in seconds. The game counts all humans and bots in the lobby (5–16). Add bots explicitly if desired. Press **Start game** once ready. A disconnected guest leaves their seat in the lobby or is eliminated mid-match. Closing the host ends the room.
+1. Everyone opens the game with internet access. Use HTTPS or localhost for microphone access.
+2. Select **Host game → Invite player**. Share the six-character code privately with your group and keep the invitation window open.
+3. Guests select **Join game**, enter the code and select **Connect**. Compare the request number with the guest and select **Accept** or **Decline**. Requests are handled one at a time.
+4. Close the invitation window when everyone has joined. This retires the code and keeps connected players in the lobby. Reopen it to create a fresh code. Use **Game settings (F)** to set the duration of each turn in seconds. The game counts all humans and bots in the lobby (5–16). Add bots explicitly if desired. Press **Start game** once ready. A disconnected guest leaves their seat in the lobby or is eliminated mid-match. Closing the host ends the room.
 5. Select **Mic off** to enable your microphone. **Settings → Sound** offers push-to-talk (hold M or the mic button), microphone disconnection and an optional host limit of four speakers per listener. Use headphones. A private microphone is muted when leaving the lovers, pack or ghost channel.
 
 Open **Game settings → Choose cards** to see every role and its ability. Click a card in **All cards** to add a copy. The **In deck** panel groups copies by role and shows the quantity on each stack. Click a stack to remove one copy. Select **Done → Apply**. Press **B** during play to review your own ability.
@@ -84,7 +84,7 @@ Bots do not talk. Press **S** to skip the current turn or withdraw your request.
 ## Limits
 
 - Use a trusted host. The host browser knows every role and mixes every microphone. The game filters messages and audio for each listener. This does not protect against a modified host.
-- No signaling service, STUN or TURN is configured. Connection codes include network details. Isolated Wi-Fi clients, firewalls and separate networks can prevent a connection.
+- Joining requires PeerJS Cloud for signaling and uses the PeerJS default STUN/TURN configuration. A temporary data channel exchanges connection details automatically. The short code does not hide IP addresses from peers. Network restrictions or service outages can prevent new connections.
 - Keep the host tab active. Browser background throttling can interrupt audio or movement. There is no host migration or saved game.
 - The host uses one WebRTC connection per guest. State and chat are reliable. Head poses and speaker activity use an unordered channel at about 15 Hz. Browsers interpolate head turns locally. No camera is used.
 

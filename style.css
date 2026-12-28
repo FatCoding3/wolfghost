@@ -62,7 +62,6 @@ nav{bottom:5%}
 .plain:hover{color:#ffd18b}
 .note{font-size:13px;color:#c4ccdb}
 [role=alert]{color:#ffb59d}
-#code{resize:vertical;font:13px monospace;user-select:all}
 @media(max-width:850px){
 .masthead{top:12%}
 nav{bottom:7%}

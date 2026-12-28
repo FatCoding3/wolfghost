@@ -12,7 +12,6 @@ import {translate,type TextKey} from './i18n'
 
 
 type Panel='dayAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'room'|'disconnected'|null
-type Step='input'|'preparing'|'output'|'connecting'|'failed'
 type Signal={kind:Gesture,period:number}
 type Input={dayAction?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:unknown,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}
 
@@ -48,8 +47,6 @@ class Interface {
   unread=$state(0)
   mic=$state({enabled:false,connected:false,limit:false,busy:false})
   error=$state<TextKey|''>('')
-  step=$state<Step>('input')
-  code=$state('')
   fatal=$state(false)
 }
 export const ui=new Interface()
@@ -93,7 +90,7 @@ export function closePanel(){
   const link=pending
   pending=undefined
   link?.close()
-  ui.panel=null;ui.confirmTarget=-1;ui.code='';ui.error=''
+  ui.panel=null;ui.confirmTarget=-1;ui.error=''
   press(false)
 }
 export function show(panel:Panel){
@@ -325,18 +322,19 @@ export async function toggleMic(){
 
 export function connect(){
   if(pending||guest||(!ui.menu&&(!ui.hosting||game.phase!=='Lobby')))return
+  voice.unlock()
+  show('connect')
+}
+export function createLink(config:RTCConfiguration,done:(success:boolean)=>void){
+  if(ui.panel!=='connect'||pending||guest)return
   const host=ui.hosting
-  if(host&&game.roster.length>=count)return
   const id=host?seats.find(i=>!game.roster.includes(i)):0
   if(id===undefined)return
-  show('connect')
-  ui.code='';ui.step='input'
   let link:Link
   try{
-    voice.unlock()
-    link=new Link(voice.output(id),s=>voice.source(id,s))
+    link=new Link(config,voice.output(id),s=>voice.source(id,s))
   }catch{
-    voice.remove(id);ui.step='failed';ui.error='This browser could not open WebRTC audio.'
+    voice.remove(id);ui.error='This browser could not open WebRTC audio.'
     return
   }
   pending=link
@@ -344,14 +342,14 @@ export function connect(){
     if(link!==pending)return link.close()
     if(host){
       if(game.phase!=='Lobby'||game.roster.includes(id)||game.roster.length>=count)return link.close()
-      peers.set(id,link);game.configure(humans(),game.setup);pending=undefined;closePanel();publish()
-    }else ui.step='connecting'
+      peers.set(id,link);game.configure(humans(),game.setup);pending=undefined;publish();done(true)
+    }
   }
   link.onmessage=raw=>{
     const data=raw as {profileSaved?:boolean,view?:View,line?:string,id:number,token:number,signal?:Signal}
     if(host){if(peers.get(id)===link)handle(id,raw as Input)}
     else if(data.view){
-      if(pending===link){guest=link;pending=undefined;closePanel();applyMix()}
+      if(pending===link){guest=link;pending=undefined;done(true);closePanel();applyMix()}
       if(guest===link)receive(data.view)
     }else if(guest===link&&ui.panel==='profile'&&typeof data.profileSaved==='boolean'){
       if(data.profileSaved)closePanel()
@@ -388,34 +386,10 @@ export function connect(){
       game=new Match();ui.view=game.view(0,[0],false)
       ui.menu=true;scene.reset();scene.customize();show('disconnected')
     }else if(pending===link){
-      pending=undefined;ui.step='failed'
-      ui.error='Connection closed. Try a new invitation on the same local network.'
+      pending=undefined;done(false)
     }
   }
-  if(host)void output(link)
-}
-async function output(link:Link){
-  ui.step='preparing'
-  try{
-    const code=await link.code()
-    if(link!==pending)return
-    ui.code=code;ui.step='output'
-  }catch{
-    if(link!==pending)return
-    ui.step='failed';ui.error='Unable to prepare a connection. Close and try again.'
-  }
-}
-export async function accept(){
-  const link=pending
-  if(!link||ui.step!=='input'||!ui.code.trim())return
-  ui.error='';ui.step='connecting'
-  try{
-    await link.accept(ui.code,ui.hosting)
-    if(link===pending&&!ui.hosting)await output(link)
-  }catch{
-    if(link!==pending)return
-    ui.step='input';ui.error='Invalid or expired code. Check the full code and try again.'
-  }
+  return link
 }
 function decode(frame:Uint8Array,i:number,k:number){
   yaws[i]=(frame[k]-128)*Math.PI/127

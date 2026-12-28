@@ -1,6 +1,8 @@
-// Manual, non-trickle ICE. No STUN, TURN or signaling service.
+import type {DataConnection} from 'peerjs'
+
+// The game link outlives the temporary PeerJS invitation channel.
 export class Link {
-  pc=new RTCPeerConnection({iceServers:[]})
+  pc:RTCPeerConnection
   reliable:RTCDataChannel
   motion:RTCDataChannel
   onopen=()=>{}
@@ -8,12 +10,12 @@ export class Link {
   onmessage=(_data:unknown)=>{}
   onmotion=(_frame:Uint8Array)=>{}
   closed=false
-  constructor(stream:MediaStream,remote:(s:MediaStream)=>void){
-    const pc=this.pc
+  constructor(config:RTCConfiguration,stream:MediaStream,remote:(s:MediaStream)=>void){
+    const pc=this.pc=new RTCPeerConnection(config)
     this.reliable=pc.createDataChannel('room',{negotiated:true,id:0})
     this.motion=pc.createDataChannel('motion',{negotiated:true,id:2,ordered:false,maxRetransmits:0})
     this.motion.binaryType='arraybuffer'
-    this.reliable.onopen=()=>this.onopen()
+    this.reliable.onopen=()=>{pc.onicecandidate=null;this.onopen()}
     this.reliable.onclose=()=>this.close()
     this.reliable.onmessage=e=>{
       if(typeof e.data!=='string'||e.data.length>8192)return
@@ -32,22 +34,36 @@ export class Link {
   fast(data:Uint8Array<ArrayBuffer>){
     if(this.motion.readyState==='open'&&this.motion.bufferedAmount<4096)this.motion.send(data)
   }
-  async accept(code:string,host:boolean){
-    const desc=JSON.parse(atob(code.trim()))
-    if(desc.type!==(host?'answer':'offer'))throw Error('Wrong code')
-    await this.pc.setRemoteDescription(desc)
-  }
-  async code(){
+  async negotiate(channel:DataConnection,host:boolean,offer?:unknown){
     const pc=this.pc
-    await pc.setLocalDescription()
-    if(pc.iceGatheringState!=='complete')await new Promise<void>(resolve=>{
-      pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve()}
-      setTimeout(resolve,5000)
+    // Send candidates as they arrive. The reliable invitation channel preserves
+    // order, and WebRTC queues addIceCandidate behind setRemoteDescription.
+    const accept=async (raw:unknown)=>{
+      const desc=raw as RTCSessionDescriptionInit
+      if(desc?.type!==(host?'answer':'offer')||typeof desc.sdp!=='string'||desc.sdp.length>65536)throw Error('Invalid description')
+      await pc.setRemoteDescription(desc)
+    }
+    let awaitingAnswer=host
+    let candidates=0
+    channel.on('data',raw=>{
+      if(awaitingAnswer){
+        awaitingAnswer=false
+        void accept(raw).catch(()=>this.close())
+      }else{
+        const ice=raw as RTCIceCandidateInit
+        if(++candidates>128||typeof ice?.candidate!=='string'||ice.candidate.length>4096)return
+        void pc.addIceCandidate(ice).catch(()=>{})
+      }
     })
+    pc.onicecandidate=e=>{
+      if(e.candidate&&channel.open)channel.send(e.candidate.toJSON())
+    }
+    if(!host)await accept(offer)
+    await pc.setLocalDescription()
     const {type,sdp}=pc.localDescription!
     const opus=sdp.match(/a=rtpmap:(\d+) opus\//i)?.[1]
     const stereo=opus?sdp.replace(new RegExp('a=fmtp:'+opus+' [^\\r\\n]+'),line=>line+';stereo=1;usedtx=1'):sdp
-    return btoa(JSON.stringify({type,sdp:stereo}))
+    if(channel.open)await channel.send({type,sdp:stereo})
   }
   close(){
     if(this.closed)return
