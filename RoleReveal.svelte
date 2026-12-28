@@ -14,7 +14,8 @@
   let side=$derived(team(role))
 </script>
 
-<section class={{reveal:true,dealing,wolf:side==='Wolf team',solo:side==='Independent'}}>
+<section class={{reveal:true,dealing,review:!dealing,wolf:side==='Wolf team',solo:side==='Independent'}}>
+  {#if !dealing}<div class="heading">{t('Your role')}</div>{/if}
   <div class="layout">
     <div class="stage" aria-hidden="true">
       <div class="flip">
@@ -28,7 +29,7 @@
       </div>
     </div>
     <div class="copy">
-      <div class="eyebrow">{t('Your role')}</div>
+      {#if dealing}<div class="eyebrow">{t('Your role')}</div>{/if}
       <h2>{name}</h2>
       <div class="team">{t(side)}{!s.alive[s.id]&&s.hunter!==s.id?' · '+t('Ghost'):''}</div>
       <p>{t(descriptions[role])}</p>
@@ -51,11 +52,11 @@
 </section>
 
 <style>
-  :global(dialog:has(.reveal)){
+  :global(dialog:has(.reveal.dealing)){
     width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;
     background:linear-gradient(110deg,#0b1326df,#090f20f2);color:#fff2d5;overscroll-behavior:contain
   }
-  :global(dialog:has(.reveal)::backdrop){background:#04091770;backdrop-filter:blur(7px)}
+  :global(dialog:has(.reveal.dealing)::backdrop){background:#04091770;backdrop-filter:blur(7px)}
   .reveal{--tint:#99e6d4;--glow:#419a97;display:grid;min-height:100%;align-items:center;overflow:clip;
     background:radial-gradient(ellipse at 30% 50%,#2e426765,transparent 65%);padding:clamp(20px,5vmin,64px)}
   .wolf{--tint:#ffb69f;--glow:#cb4940}
@@ -106,6 +107,23 @@
     .team,p,.notes{font-size:14px}
     p{margin-top:8px;line-height:1.4}
     button{margin-top:12px;padding:9px 16px;font-size:14px}
+  }
+  :global(dialog:has(.reveal.review)){
+    width:min(680px,92vw);max-height:88dvh;padding:0;overflow:hidden;border-color:#b19164;
+    background:radial-gradient(ellipse at top,#25314b,#101729 75%);box-shadow:0 20px 65px #000a
+  }
+  :global(dialog:has(.reveal.review) #close){position:absolute;right:12px;top:10px;z-index:1}
+  .review{display:flex;flex-direction:column;align-items:stretch;min-height:0;max-height:calc(88dvh - 2px);padding:0}
+  .heading{padding:12px 56px;text-align:center;font:24px/32px Georgia,serif;color:#ffe1ab;border-bottom:1px solid #ffedcd22}
+  .review .layout{padding:clamp(16px,4vmin,30px);gap:clamp(18px,4vw,36px);overflow:auto;overscroll-behavior:contain}
+  .review .stage{width:min(26vw,34dvh,175px)}
+  .review .stage:before{inset:-6%}
+  .review h2{font-size:clamp(25px,4vw,36px);margin:0 0 6px}
+  .review p,.review .notes:not(:empty){font-size:15px;line-height:1.5;margin-top:12px}
+  .review button{font-size:14px;min-width:130px;padding:10px 16px;margin-top:18px}
+  @media(max-width:650px) and (orientation:portrait){
+    .review .stage{width:min(36vw,19dvh)}
+    .review .layout{gap:16px}
   }
   @media(prefers-reduced-motion:no-preference){
     .dealing .flip{animation:turn 1.25s cubic-bezier(.22,.74,.23,1) both}

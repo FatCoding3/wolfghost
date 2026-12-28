@@ -20,7 +20,7 @@
   onMount(()=>panel.showModal())
 </script>
 <dialog class={{utility:ui.panel==='connect'||ui.panel==='disconnected'}} bind:this={panel} closedby={mandatory?'none':'closerequest'} oncancel={dismiss} aria-label={t(ui.panel==='dayAction'&&s.role==='Officer'?'Detention':ui.panel?titles[ui.panel]:'Menu')}>
-  {#if ui.panel!=='confirm'&&ui.panel!=='dayAction'&&ui.panel!=='heal'&&ui.panel!=='role'}
+  {#if ui.panel!=='confirm'&&ui.panel!=='dayAction'&&!mandatory}
     <button id="close" class="close" aria-label={t('Close')} onclick={dismiss}>×</button>
   {/if}
   {#if ui.panel==='role'}
