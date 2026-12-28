@@ -6,11 +6,11 @@ const vi={
   'History':'Lịch sử','Event history':'Lịch sử thông báo',
   'No events yet.':'Chưa có thông báo nào trong ván này.','Only you':'Chỉ mình bạn',
   'Day report':'Kết quả cuối ngày','Day {name}':'Ngày {name}',
-  'Detained':'Bị giam','{name} was detained overnight.':'{name} đã bị giam đêm qua.',
+  'Detained':'Bị giam','{name} is detained tonight.':'{name} bị giam đêm nay.',
   'Hanged':'Bị treo cổ','The village voted to hang {name}.':'Dân làng đã bỏ phiếu treo cổ {name}.',
   'Night report':'Chuyện đêm qua','Next':'Tiếp theo',
   'Survived the bite':'Thoát chết','{name} survived a wolf bite.':'{name} bị sói cắn nhưng đã thoát chết.',
-  'Survived poisoning':'Thoát chết do độc','{name} survived the poison.':'{name} bị đầu độc nhưng đã thoát chết.',
+  'Survived poisoning':'Sống sót sau khi bị đầu độc','{name} survived the poison.':'{name} bị đầu độc nhưng đã thoát chết.',
   'Escaped the Serial Killer':'Thoát khỏi Kẻ giết người','{name} survived the Serial Killer’s attack.':'{name} bị Kẻ giết người tấn công nhưng đã sống sót.',
   'One potion saves one player. Priority is wolf bite, then knife attack, then poison.':'Một bình cứu được một người. Ưu tiên người bị sói cắn, rồi đến người bị Kẻ giết người tấn công, cuối cùng là người bị đầu độc.',
   'Fatal bite':'Sói cắn','{name} was killed by the wolves.':'{name} đã chết vì bị sói cắn.',
@@ -21,6 +21,14 @@ const vi={
   '{name} was shot by a Hunter.':'{name} đã bị Thợ săn bắn chết.',
   'Revival':'Hồi sinh','Silenced':'Bị cấm nói','{name} cannot speak or send messages today.':'Hôm nay, {name} không thể nói hoặc nhắn tin.',
   'Quiet night':'Đêm yên bình',
+  'Survived':'Thoát chết','{name} survived {causes}.':'{name} đã sống sót sau khi {causes}.',
+  'being bitten by wolves':'bị sói cắn','being attacked by the Serial Killer':'bị Kẻ giết người tấn công',
+  'being poisoned by the Witch':'bị Phù thủy đầu độc',
+  'Causes of death':'Thông báo tử vong',
+  '{name} died from {causes}.':'{name} đã chết vì {causes}.',
+  'a wolf bite':'vết cắn của sói','the Serial Killer’s knife':'nhát dao của Kẻ giết người',
+  'the Witch’s poison':'thuốc độc của Phù thủy','execution in detention':'bị xử tử trong lúc bị giam',
+  'a Hunter’s shot':'phát súng của Thợ săn','heartbreak':'đau buồn vì mất người yêu','hanging':'bị treo cổ',
   'Reveal':'Lật bài','Your role':'Vai trò của bạn','Ready':'Sẵn sàng',
   'Waiting for players':'Chờ người chơi khác','Back to game':'Trở lại ván',
   'Ready players':'Đã sẵn sàng',
@@ -76,7 +84,7 @@ const vi={
   'Each night, vote to bite any living player, including yourself or another wolf.':'Mỗi đêm, bạn có thể bỏ phiếu cắn bất kỳ người còn sống nào, kể cả mình hoặc sói khác.',
   'Vote to bite any living player, including yourself or another wolf. The Seer sees you as a Villager.':'Bạn có thể bỏ phiếu cắn bất kỳ người còn sống nào, kể cả mình hoặc sói khác. Khi bị soi, bạn hiện là Dân làng.',
   'Find wolves through discussion and voting. You may nominate yourself.':'Thảo luận và bỏ phiếu để tìm và loại sói. Bạn có thể tự đề cử.',
-  'Inspect one player each night. You cannot inspect yourself. Wolf Mages appear as Villagers.':'Mỗi đêm soi một người. Không thể tự soi. Sói pháp sư hiện là Dân làng.',
+  'Inspect one player each night. You see the result privately as soon as you confirm. You cannot inspect yourself. Wolf Mages appear as Villagers.':'Mỗi đêm soi một người. Chỉ bạn thấy kết quả ngay khi xác nhận. Không thể tự soi. Sói pháp sư hiện là Dân làng.',
   'Protect yourself or another player from wolf bites, poison and the Serial Killer. Choose a different player the next night.':'Bảo vệ mình hoặc người khác khỏi sói cắn, thuốc độc và đòn của Kẻ giết người. Không được bảo vệ cùng một người hai đêm liên tiếp.',
   'You may nominate yourself. Your exile vote counts twice.':'Bạn có thể tự đề cử. Phiếu đuổi của bạn được tính gấp đôi.',
   'Choose whether to heal at the start of the shared night turn. One potion saves one player from bites, knife attacks or poison, in that order of priority. It is spent only on a rescue. Poison yourself or another player, even on the same night. One of each per game.':'Đầu đêm, chọn có dùng bình cứu hay không. Bình cứu một người khỏi sói cắn, đòn của Kẻ giết người hoặc thuốc độc, theo thứ tự ưu tiên đó. Chỉ mất bình khi cứu được người. Có thể đầu độc chính mình hoặc người khác cùng đêm. Mỗi loại có một bình.',
@@ -241,8 +249,10 @@ for(const role of roles){
   notice('{name} is {role}.',role)
 }
 // Split the translated template, not the player's name, which may also occur in the prose.
-export function noticeParts(lang:Language,key:TextKey,name='',role?:TextKey){
-  const [before,after]=translate(lang,key,'{name}',role&&translate(lang,role)).split('{name}')
+export function noticeParts(lang:Language,key:TextKey,name='',role?:TextKey,causes?:TextKey[]){
+  let template=translate(lang,key,'{name}',role&&translate(lang,role))
+  if(causes)template=template.replace('{causes}',new Intl.ListFormat(lang).format(causes.map(c=>translate(lang,c))))
+  const [before,after]=template.split('{name}')
   return {before,name:after===undefined?'':name,after:after??''}
 }
 export function announcementParts(lang:Language,line:string){

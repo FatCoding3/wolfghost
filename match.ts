@@ -1,4 +1,4 @@
-import {eventSeconds,type NightEvent} from './nightEvents.ts'
+import {eventSeconds,reportCards,type NightEvent} from './nightEvents.ts'
 import {sameName,validProfile,type Animal} from './profiles.ts'
 import {defaultDurations,emptyDeck,isWolf,deckError,plannedSize,ready,recommend,roles as cardTypes, type Role,type Setup} from './deck.ts'
 export const names = ['Rowan','Ash','Willow','Briar','Sage','Hazel','Flint','Ivy','Ember','Rune','Fern','Atlas','Luna','Pine','Vale','Echo']
@@ -39,6 +39,7 @@ export class Match {
   roles:Role[]=seats.map(()=>'Villager')
   alive=seats.map(()=>true)
   secrets=seats.map(()=>'')
+  private inspectedNight=seats.map(()=>-1)
   protectedLastNight=new Map<number,number>()
   private healing=new Map<number,boolean>()
   private spentHeal=new Set<number>()
@@ -155,6 +156,18 @@ export class Match {
     this.enter('Night',news,this.setup.durations[step])
   }
   private nightTurns(news=''){
+    // Resolve overlaps at dusk, before the private Lovers turn. Interrogation
+    // and the charge still start with the shared hunt.
+    const paired=new Set<number>()
+    for(const [id,target] of this.scheduled){
+      if(!this.alive[id]||!this.alive[target]||paired.has(id)||paired.has(target)){
+        this.scheduled.delete(id)
+        continue
+      }
+      paired.add(id)
+      paired.add(target)
+      this.dayEvents.push({kind:'detained',target})
+    }
     const together=this.lovers.length===2&&this.lovers.every(id=>this.alive[id])
     if(together)this.night('Lovers',news)
     else this.beforeHunt(news)
@@ -176,7 +189,6 @@ export class Match {
   }
   private beforeHunt(news=''){
     for(const [id,target] of this.scheduled){
-      if(!this.alive[id]||!this.alive[target]||this.partner(id)!=null||this.partner(target)!=null)continue
       this.prisoners.set(id,target)
       this.officers.set(target,id)
       this.arrests.set(id,{day:this.day,target,used:(this.arrests.get(id)?.used??0)+1})
@@ -363,7 +375,7 @@ export class Match {
     const events=this.phase==='Discussion'?this.nightEvents:this.phase==='Night'?this.dayEvents:[]
     if(!events.length||this.readers.size)return
     this.readers=new Set(humans.filter(id=>this.roster.includes(id)&&!this.bots.includes(id)))
-    if(this.readers.size)this.deadline+=events.length*eventSeconds*1000
+    if(this.readers.size)this.deadline+=reportCards(events).length*eventSeconds*1000
   }
   finishReport(id:number,token:number){
     if(token!==this.token||!this.readers.delete(id)||this.readers.size)return false
@@ -425,7 +437,9 @@ export class Match {
         if(this.roles[i]==='Officer')return this.prisoners.has(i)
         if(this.roles[i]==='Medium')return !this.spentRevive.has(i)
         if(this.witchTurn(i))return !this.spentPoison.has(i)
-        return this.wolf(i)||['Seer','Guardian','Enchanter','Missionary','Serial Killer'].includes(this.roles[i])
+        // A disconnected target can clear the choice after the result was seen.
+        if(this.roles[i]==='Seer')return this.inspectedNight[i]!==this.day
+        return this.wolf(i)||['Guardian','Enchanter','Missionary','Serial Killer'].includes(this.roles[i])
       default:return false
     }
   }
@@ -454,6 +468,14 @@ export class Match {
     this.pointing.set(i,target)
     return true
   }
+  private recordChoice(i:number,target:number){
+    this.choices.set(i,target)
+    if(this.phase==='Night'&&this.nightStep==='Hunt'&&this.roles[i]==='Seer'){
+      const seen=this.roles[target]==='Wolf Mage'?'Villager':this.roles[target]
+      this.secrets[i]=this.names[target]+' is '+seen+'.'
+      this.inspectedNight[i]=this.day
+    }
+  }
   choose(i:number,v:number,token:number,humans=this.roster){
     if(Date.now()>=this.deadline||token!==this.token||this.choices.has(i))return false
     if(this.phase==='Voting'){
@@ -463,7 +485,7 @@ export class Match {
     if(this.phase==='Night')this.pointing.set(i,v)
     else this.pointing.delete(i)
     if(this.phase==='Night'&&this.nightStep==='Pairing')this.lovers.push(v)
-    else this.choices.set(i,v)
+    else this.recordChoice(i,v)
     this.advanceIfUnanimous(humans)
     return true
   }
@@ -489,7 +511,7 @@ export class Match {
       dayEvents:this.phase==='Night'||finished(this.phase)?this.dayEvents:[],
       nightEvents:this.daytime()||finished(this.phase)||
         (shooting&&!this.isNight)?this.nightEvents:[],
-      dayTargets:this.dayTargets(i),scheduled:this.scheduled.get(i),waterResult:shooting?undefined:this.waterResult,
+      dayTargets:this.dayTargets(i),scheduled:this.scheduled.get(i),waterResult:this.waterResult,
       revived:shooting?[]:[...this.revived],interrogation:this.partner(i),detained:this.officers.has(i),
       arrestsLeft:this.roles[i]==='Officer'&&this.phase!=='Lobby'&&this.alive[i]?2-(this.arrests.get(i)?.used??0):undefined,
       silenced:this.isSilenced(i),hunter:myShot?i:-1,shotByHunter,winner:this.winner,
@@ -500,7 +522,7 @@ export class Match {
       roster:this.roster,bots:this.bots,setup:this.setup,deck:this.deck,phase:this.phase,day:this.day,news:shooting?'':this.news,alive:[...this.alive],humans,online,
       accused:this.accused,remaining:this.deadline?Math.max(0,this.deadline-Date.now()):0,token:this.token,
       potions:this.witchTurn(i)?{askHeal:!this.spentHeal.has(i)&&!this.healing.has(i),poison:!this.spentPoison.has(i)}:undefined,
-      role:this.phase==='Lobby'?'Undealt' as const:this.roles[i],secret:this.secrets[i],
+      role:this.phase==='Lobby'?'Undealt' as const:this.roles[i],secret:this.secrets[i],inspectedNight:this.inspectedNight[i],
       pack:this.phase!=='Lobby'&&(this.wolf(i)||finished(this.phase))?seats.filter(j=>this.wolf(j)):[],
       allowed:this.allowed(i),channel:this.channel(i),choice:this.choices.get(i),targets:this.targets(i)}
   }
@@ -519,7 +541,6 @@ export class Match {
   }
   private dawn(){
     this.dayEvents=[]
-    for(const target of this.officers.keys())this.nightEvents.push({kind:'detained',target})
     this.silenced.clear()
     this.protectedLastNight.clear()
     for(const [id,j] of this.choices){
@@ -530,10 +551,6 @@ export class Match {
         this.recruits.set(id,group)
       }
       if(this.roles[id]==='Guardian')this.protectedLastNight.set(id,j)
-      if(this.roles[id]==='Seer'){
-        const seen=this.roles[j]==='Wolf Mage'?'Villager':this.roles[j]
-        this.secrets[id]=this.names[j]+' is '+seen+'.'
-      }
     }
     const votes:number[]=[]
     for(const [id,target] of this.choices){
@@ -647,7 +664,7 @@ export class Match {
       }
       const candidates=this.targets(i).filter(j=>j!==i)
       const options=this.wolf(i)?candidates.filter(j=>!this.wolf(j)):candidates
-      if(options.length)this.choices.set(i,pick(options))
+      if(options.length)this.recordChoice(i,pick(options))
     }
   }
   tick(_humans:number[],now=Date.now()){

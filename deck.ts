@@ -5,7 +5,7 @@ export const descriptions={
   Werewolf:'Each night, vote to bite any living player, including yourself or another wolf.',
   'Wolf Mage':'Vote to bite any living player, including yourself or another wolf. The Seer sees you as a Villager.',
   Villager:'Find wolves through discussion and voting. You may nominate yourself.',
-  Seer:'Inspect one player each night. You cannot inspect yourself. Wolf Mages appear as Villagers.',
+  Seer:'Inspect one player each night. You see the result privately as soon as you confirm. You cannot inspect yourself. Wolf Mages appear as Villagers.',
   Guardian:'Protect yourself or another player from wolf bites, poison and the Serial Killer. Choose a different player the next night.',
   Witch:'Choose whether to heal at the start of the shared night turn. One potion saves one player from bites, knife attacks or poison, in that order of priority. It is spent only on a rescue. Poison yourself or another player, even on the same night. One of each per game.',
   Hunter:'If you die at night or are hanged by day, you may shoot a survivor before the results are announced. No shot if you die in detention.',

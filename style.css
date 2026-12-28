@@ -302,7 +302,15 @@ footer{align-items:flex-end}
   .masthead h1{margin:1vh 0 3vh}
   .masthead nav button{padding:clamp(4px,1.6vh,8px) 4px;font-size:13px}
 }
-.night-status:not([hidden]){
-  display:inline-block;vertical-align:middle;width:max(24px,1.9em);height:max(24px,1.9em);margin:-.22em .35em -.15em -.18em;
+.tag:has(>.status-icons:not(:empty)){
+  --icon-size:max(24px,1.8em);
+  translate:0 calc(-11px - var(--icon-size))
+}
+.status-icons:not(:empty){
+  position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);width:max-content;
+  display:flex;gap:3px;padding:3px 5px;border-radius:12px;background:#0b1429ef;border:1px solid #a2c8ff66
+}
+.night-status{
+  width:var(--icon-size);height:var(--icon-size);
   background:center/contain no-repeat;filter:drop-shadow(0 1px 2px #050d1c88)
 }

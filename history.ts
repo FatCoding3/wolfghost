@@ -1,14 +1,16 @@
 import type {View} from './match.ts'
 import type {TextKey} from './i18n.ts'
-import {outcomes,type NightEvent} from './nightEvents.ts'
+import {outcomes,reportCards,reportMessage,type NightEvent} from './nightEvents.ts'
 
 export type HistoryRow={
   day:number
   night:boolean
   kind?:NightEvent['kind']
+  kinds?:NightEvent['kind'][]
   role?:NightEvent['role']
   private?:boolean
   text:TextKey
+  causes?:TextKey[]
   name?:string
   secret?:string
 }
@@ -26,8 +28,10 @@ export function updateHistory(rows:HistoryRow[],old:View,v:View):HistoryRow[]{
   const dawn=v.nightEvents.length&&!old.nightEvents.length
   const dusk=v.dayEvents.length&&!old.dayEvents.length
   if(dawn||dusk){
-    for(const {kind,target,role} of dawn?v.nightEvents:v.dayEvents){
-      added.push({day:dawn?v.day:day,night:!!dawn,kind,role,text:outcomes[kind].message,name:v.names[target]})
+    for(const {kinds,target,role} of reportCards(dawn?v.nightEvents:v.dayEvents)){
+      const kind=kinds[0]
+      const {message,causes}=reportMessage(kinds)
+      added.push({day:dawn?v.day:day,night:!!dawn,kind,kinds,role,text:message,causes,name:v.names[target]})
     }
   }
   if(v.news==='No majority. Nobody was exiled.'&&v.news!==old.news)
@@ -44,8 +48,8 @@ export function updateHistory(rows:HistoryRow[],old:View,v:View):HistoryRow[]{
     added.push({...now,private:true,kind:'detained',text:'Detained · Your abilities are blocked.'})
   if(v.scheduled!=null&&v.scheduled!==old.scheduled)
     added.push({...now,private:true,kind:'detained',text:'Tonight’s prisoner · {name}',name:v.names[v.scheduled]})
-  if(v.secret&&v.secret!==old.secret)
-    added.push({day:v.day,night:true,private:true,text:'Seer',secret:v.secret})
+  if(v.secret&&v.inspectedNight!==old.inspectedNight)
+    added.push({day:v.inspectedNight,night:true,private:true,text:'Seer',secret:v.secret})
   if(v.recruited&&!old.recruited)
     added.push({day:v.day,night:true,private:true,text:'You have joined a cult.'})
   return added.length?[...added,...rows]:rows

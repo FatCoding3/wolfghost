@@ -854,11 +854,10 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
   skipBadge.className='skip-badge'
   const badges=document.createElement('span')
   badges.className='player-badges'
+  const icons=document.createElement('span')
+  icons.className='status-icons'
   badges.append(skipBadge,action)
-  const statusIcon=document.createElement('span')
-  statusIcon.className='night-status'
-  statusIcon.setAttribute('role','img')
-  label.append(statusIcon,caption,meter,badges)
+  label.append(caption,meter,badges,icons)
   const spirit=new T.Mesh(spiritGeometry,spiritMaterial)
   spirit.visible=false
   root.add(spirit)
@@ -894,7 +893,7 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
     label.style.opacity=blocked?String(faded.opacity):''
   }
   return {animal,color,dispose,root,head,label,caption,meter,body,spirit,setSilhouette,setObstructing,
-    pose:arms.pose,action,skipBadge,statusIcon,get parts(){return spirit.visible?spiritParts:parts}}
+    pose:arms.pose,action,skipBadge,icons,get parts(){return spirit.visible?spiritParts:parts}}
 
 }
 function landscape(scene:T.Scene,treePlane:T.Plane){
@@ -994,6 +993,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
   let back=cameraBack[defaults.cameraDistance]
   const focus=new T.Vector3()
   const updateSight=createSightCheck()
+  let lastPrisoner:number|undefined
   let lastEvents:NightEvent[]|undefined
   let statuses:ReturnType<typeof nightBadges>={}
   const ground=new T.Plane(up,0),aimRay=new T.Raycaster(),aim=new T.Vector2()
@@ -1241,11 +1241,13 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
       const aimY=cursor?1-cursor.y*2/innerHeight:0
       let target=-1,min=Infinity
       const events=v.dayEvents.length?v.dayEvents:v.nightEvents
-      if(lastEvents!==events){
+      const prisoner=v.detained?v.id:v.interrogation
+      if(lastEvents!==events||lastPrisoner!==prisoner){
+        lastPrisoner=prisoner
         lastEvents=events
-        statuses=nightBadges(lastEvents)
+        statuses=nightBadges(events,prisoner)
       }
-      people.forEach(({animal,root,head,label,caption,meter,body,spirit,setSilhouette,pose,action,skipBadge,statusIcon},i)=>{
+      people.forEach(({animal,root,head,label,caption,meter,body,spirit,setSilhouette,pose,action,skipBadge,icons},i)=>{
         const skipText=v.visibleSkips.includes(i)?translate(prefs.language,'Skipped'):''
         if(skipBadge.textContent!==skipText)skipBadge.textContent=skipText
         root.visible=ring.includes(i)&&(third||i!==v.id)
@@ -1299,19 +1301,21 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         const y=((1-point.y)*innerHeight/2-(tall?14:0)).toFixed(2)
         label.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
         const name=v.names[i]
-        const prisoner=v.detained?v.id:v.interrogation
-        const kind=reportOpen||watching?undefined:i===prisoner?'detained':statuses[i]
-        if(statusIcon.dataset.kind!==kind||statusIcon.lang!==prefs.language){
-          statusIcon.lang=prefs.language
-          statusIcon.hidden=!kind
-          if(kind){
-            statusIcon.dataset.kind=kind
-            const {message}=outcomes[kind]
-            statusIcon.setAttribute('aria-label',translate(prefs.language,message,name))
-            statusIcon.style.backgroundImage=`url("${statusIconUrl(kind)}")`
-          }else delete statusIcon.dataset.kind
+        const kinds=reportOpen||watching?undefined:statuses[i]
+        const key=kinds?kinds.join(',')+'|'+prefs.language+'|'+name:''
+        if(icons.dataset.key!==key){
+          icons.dataset.key=key
+          icons.replaceChildren(...(kinds??[]).map(kind=>{
+            const icon=document.createElement('span')
+            icon.className='night-status'
+            icon.dataset.kind=kind
+            icon.setAttribute('role','img')
+            icon.setAttribute('aria-label',translate(prefs.language,outcomes[kind].message,name))
+            icon.style.backgroundImage=`url("${statusIconUrl(kind)}")`
+            return icon
+          }))
         }
-        const text=name+(dead&&!kind?' · '+translate(prefs.language,'Ghost'):i===v.id?'':v.pack.includes(i)?' ◆':human?' •':'')
+        const text=name+(i===v.id||(dead&&!kinds)?'':v.pack.includes(i)?' ◆':human?' •':'')
         if(caption.data!==text)caption.data=text
         const status=choice==null?'':vote?translate(prefs.language,choice===spare?'No':'Yes'):
           translate(prefs.language,v.confirmedNominations.includes(i)?'Nominate {name}':'Pointing at {name}',v.names[choice])

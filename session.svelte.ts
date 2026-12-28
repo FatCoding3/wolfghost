@@ -15,7 +15,7 @@ import {translate,type TextKey} from './i18n'
 
 type Panel='history'|'hunterNotice'|'report'|'role'|'dayAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
 export const panelKeys:Partial<Record<NonNullable<Panel>,string>>={
-  history:'J',settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',dayAction:'H'
+  history:'J',settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',dayAction:'R'
 }
 type Signal={kind:Gesture,period:number}
 type Input={readReport?:boolean,ready?:boolean,dayAction?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:unknown,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}

@@ -83,7 +83,7 @@
             <button class="spare" aria-keyshortcuts="N" disabled={!ui.seconds} onclick={()=>choose(spare)}>{t('No')}</button>
           </div>
           {#if s.dayTargets.length}
-            <button class="water-action" aria-keyshortcuts={panelKeys.dayAction} disabled={!s.dayTargets.includes(ui.target)} onclick={aimDayAction}>
+            <button class="water-action" aria-keyshortcuts={panelKeys.dayAction} data-mouse={t('Right click')} disabled={!s.dayTargets.includes(ui.target)} onclick={aimDayAction}>
               {t(s.role==='Officer'?'Detention':'Holy water')}{s.dayTargets.includes(ui.target)?' · '+s.names[ui.target]:''}
             </button>
           {/if}

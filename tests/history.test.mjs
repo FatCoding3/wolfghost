@@ -82,3 +82,41 @@ test('notification emphasis follows the name placeholder in either language',asy
   assert.deepEqual(announcementParts('vi','Mèo Mướp is Seer.'),{before:'',name:'Mèo Mướp',after:' là Tiên tri.'})
   assert.equal(noticeParts('en','Nobody died last night.','Night').name,'')
 })
+
+test('a confirmed inspection is private, immediate and repeatable next night',()=>{
+  const g=setup()
+  g.roles[3]='Seer'
+  g.roles[4]='Wolf Mage'
+  g.roles[5]='Seer'
+  const before=view(g,3)
+  assert.ok(g.point(3,4,g.token))
+  assert.equal(view(g,3).secret,'')
+  assert.ok(g.choose(3,4,g.token))
+  const first=view(g,3)
+  assert.equal(first.phase,'Night')
+  assert.equal(first.secret,g.names[4]+' is Villager.')
+  for(const id of seats)if(id!==3)assert.equal(view(g,id).secret,'')
+  const rows=updateHistory([],before,first)
+  assert.equal(rows.length,1)
+  assert.ok(rows[0].private)
+  assert.deepEqual(updateHistory(rows,first,view(g,3)),rows)
+  advance(g);advance(g);advance(g)
+  const next=view(g,3)
+  assert.ok(g.choose(3,4,g.token))
+  const again=updateHistory(rows,next,view(g,3))
+  assert.equal(again.length,2)
+  assert.equal(again[0].day,2)
+  g.disconnect(4,seats.filter(i=>i!==4))
+  assert.equal(g.choose(3,1,g.token),false)
+})
+
+test('multiple attacks on a player share a single history entry',()=>{
+  const g=setup()
+  const before=view(g)
+  for(const actor of [0,1])assert.ok(g.choose(actor,3,g.token))
+  advance(g)
+  const rows=updateHistory([],before,view(g))
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].name,g.names[3])
+  assert.deepEqual(rows[0].kinds,['bite','poison'])
+})

@@ -1,9 +1,37 @@
 <script lang="ts">
   import {t,ui,start,show,panelKeys,point,aimDayAction,actionKey} from './session.svelte'
   import {statusIconUrl} from './statusIcons'
+  import {tick} from 'svelte'
+  import {eventSeconds} from './nightEvents'
   import Notice from './Notice.svelte'
   import {finished,spare} from './match'
   let s=$derived(ui.view)
+  let resultNotice=$state.raw<typeof s.waterResult|{secret:string}>()
+  let resultBanner=$state<HTMLDivElement>()
+  let lastInspection:number|undefined
+  let lastVictim:number|undefined
+  $effect(()=>{
+    if(s.secret&&s.inspectedNight!==lastInspection)resultNotice={secret:s.secret}
+    lastInspection=s.inspectedNight
+    const result=s.waterResult
+    if(result&&result.victim!==lastVictim)resultNotice=result
+    lastVictim=result?.victim
+  })
+  $effect(()=>{
+    if(!resultNotice)return
+    const timer=setTimeout(()=>resultNotice=undefined,eventSeconds*1000)
+    return ()=>clearTimeout(timer)
+  })
+  $effect(()=>{
+    if(!resultNotice)return
+    // Keep the result above a ballot or Hunter dialog without taking focus.
+    const panel=ui.panel
+    tick().then(()=>{
+      if(panel!==ui.panel||!resultBanner?.isConnected)return
+      resultBanner.hidePopover?.()
+      resultBanner.showPopover?.()
+    })
+  })
   let done=$derived(finished(s.phase))
   let night=$derived(s.phase==='Night')
   let pairing=$derived(night&&s.nightStep==='Pairing')
@@ -71,10 +99,28 @@
     clickStart=undefined
     act()
   }
+  function rightClick(e:MouseEvent){
+    if(ui.locked)e.preventDefault()
+    if(e.button!==2||!s.dayTargets.length||!(e.target instanceof Element))return
+    if(ui.panel==='ballot'){
+      if(!e.target.closest('dialog'))return
+    }else if(ui.panel||!e.target.matches('canvas,.water-action'))return
+    e.preventDefault()
+    aimDayAction()
+  }
 </script>
 <svelte:window onpointerdown={down} onpointermove={move} onpointercancel={()=>clickStart=undefined}
-  onclick={mouseAction} oncontextmenu={e=>{if(ui.locked)e.preventDefault()}}
+  onclick={mouseAction} oncontextmenu={rightClick}
   onkeydown={e=>{if(e.key==='Enter'&&!ui.chatOpen&&!e.repeat&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLInputElement)&&!e.isComposing)act()}}/>
+{#if resultNotice}
+  <div bind:this={resultBanner} class="result-banner" popover="manual" role="status">
+    {#if 'secret' in resultNotice}
+      {t('Seer')} · <Notice line={resultNotice.secret}/>
+    {:else}
+      <Notice message={resultNotice.wolf?'{name} was a wolf and died from holy water.':'{name} threw holy water at the wrong person and died of shame.'} name={s.names[resultNotice.victim]}/>
+    {/if}
+  </div>
+{/if}
 <section id="phase">
   <small id="mode">
     {#if !night||s.nightStep!=='Hunt'}{t(s.isNight?'NIGHT':'DAY')} {s.day} · {/if}
@@ -88,9 +134,6 @@
   </div>
   {#if night&&s.nightStep==='Lovers'&&s.news&&!s.dayEvents.length}<div><Notice line={s.news}/></div>{/if}
   {#if news}<span id="news"><Notice line={news}/></span>{/if}
-  {#if s.waterResult}
-    <div class="water-result"><Notice message={s.waterResult.wolf?'{name} was a wolf and died from holy water.':'{name} threw holy water at the wrong person and died of shame.'} name={s.names[s.waterResult.victim]}/></div>
-  {/if}
   {#if s.detained}<div class="detained"><img src={statusIconUrl('detained')} alt=""/>{t('Detained · Your abilities are blocked.')}</div>
   {:else if !night&&!done&&s.scheduled!=null}<div><Notice message={'Tonight’s prisoner · {name}'} name={s.names[s.scheduled]}/></div>{/if}
   {#if s.silenced}<div>{t('Silenced today')}</div>{/if}
@@ -99,7 +142,7 @@
 {#if ui.locked&&ui.settings.cameraView!=='Front view'}<div id="aim" class={{lock:locked}}></div>{/if}
 <div id="controls" hidden={ui.panel==='dayAction'||ui.panel==='confirm'||ui.panel==='ballot'||ui.panel==='heal'}>
   {#if s.dayTargets.length}
-    <button class="water-action" aria-keyshortcuts={panelKeys.dayAction} disabled={!s.dayTargets.includes(ui.target)} onclick={aimDayAction}>
+    <button class="water-action" aria-keyshortcuts={panelKeys.dayAction} data-mouse={t('Right click')} disabled={!s.dayTargets.includes(ui.target)} onclick={aimDayAction}>
       {t(s.role==='Officer'?'Detention':'Holy water')}{s.dayTargets.includes(ui.target)?' · '+s.names[ui.target]:''}
     </button>
   {/if}
@@ -123,7 +166,9 @@
 <style>
   .detained img{width:26px;vertical-align:middle;margin-right:5px}
   .water-action{display:block;margin:0 auto 6px;padding:8px 14px}
-  .water-result{color:#b6efff}
+  .result-banner{position:fixed;inset:clamp(10px,4vh,44px) 0 auto;margin:0 auto;max-width:min(90vw,520px);
+    pointer-events:none;text-align:center;color:#b6efff;background:#0b1c30fa;border:1px solid #79cfe9;
+    padding:12px 18px;border-radius:14px;box-shadow:0 6px 24px #0008;font-weight:600;z-index:5}
   .point-control{font-size:13px;color:#ffda9d}
   #point{font-size:13px;padding:9px 15px;margin-top:4px;color:#ffda9d}
   .headline b{color:#ffda8c}

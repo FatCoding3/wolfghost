@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {t,ui} from './session.svelte'
+  import {panelKeys,t,ui} from './session.svelte'
   import PanelLayout from './PanelLayout.svelte'
   import {descriptions} from './deck'
   import RoleArt from './RoleArt.svelte'
@@ -7,8 +7,8 @@
   let tab=$state<typeof tabs[number]>(ui.menu||ui.view.phase==='Lobby'?'Getting started':'Game flow')
   const shortcuts=[
     ['Mouse look','L'],['Release cursor','Esc'],['Camera','C'],['Previous / next player','←','→'],
-    ['Nod / shake head','↑','↓'],['Select or point','E'],['Exile / spare','Y','N'],
-    ['Holy water','H'],['Detention','H'],['Skip turn','S'],['Deck','D'],['Chat','T'],['Toggle or hold to speak','M'],['Settings','G'],['How to play','K']
+    ['Nod / shake head','↑','↓'],['Select or point','E','Left click'],['Exile / spare','Y','N'],
+    ['Holy water',panelKeys.dayAction,'Right click'],['Detention',panelKeys.dayAction,'Right click'],['Skip turn','S'],['Deck','D'],['Chat','T'],['Toggle or hold to speak','M'],['Settings','G'],['How to play','K']
   ] as const
 </script>
 
@@ -67,9 +67,9 @@
         <p><kbd>Y</kbd> {t('Exile')}　<kbd>N</kbd> {t('Spare')}</p>
         <h4>{t('Vote result')}</h4>
         <p>{t('Only the sole leader with more exile votes than half the living player count is exiled. A tie spares everyone.')}</p>
-        <h4>{t('Officer')} · <kbd>H</kbd></h4>
+        <h4>{t('Officer')} · <kbd>{panelKeys.dayAction}</kbd></h4>
         <p>{t(descriptions.Officer)}</p>
-        <h4>{t('Priest')} · <kbd>H</kbd></h4>
+        <h4>{t('Priest')} · <kbd>{panelKeys.dayAction}</kbd></h4>
         <p>{t(descriptions.Priest)}</p>
         <h4>{t('Hunter')}</h4>
         <p>{t(descriptions.Hunter)}</p>
@@ -88,7 +88,7 @@
       {#each [shortcuts.slice(0,7),shortcuts.slice(7)] as group}
         <div class="box">
           {#each group as [name,...keys]}
-            <div class="shortcut">{t(name)}<span>{#each keys as key}<kbd>{key}</kbd>{/each}</span></div>
+            <div class="shortcut">{t(name)}<span>{#each keys as key}<kbd>{key==='Left click'||key==='Right click'?t(key):key}</kbd>{/each}</span></div>
           {/each}
         </div>
       {/each}
