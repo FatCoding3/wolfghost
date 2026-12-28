@@ -320,3 +320,8 @@ footer{align-items:flex-end}
   width:var(--icon-size);height:var(--icon-size);
   background:center/contain no-repeat;filter:drop-shadow(0 1px 2px #050d1c88)
 }
+
+.nature-value{font-weight:700}
+.nature-value.Good{color:#96e7d6}
+.nature-value.Evil{color:#ffa98e}
+.nature-value.Unknown{color:#e0bcff}

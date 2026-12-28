@@ -42,7 +42,7 @@ test('full night, five-minute discussion, nominations and one ballot per nominee
   assert.equal(g.day,1)
   assert.equal(g.channel(c),'Ghosts')
   assert.equal(announcement('vi',g.news),names[c]+' đã bị sói cắn.')
-  assert.equal(announcement('vi',g.view(seer,seats,true).secret),names[wolf]+' là Ma sói.')
+  assert.equal(announcement('vi',g.view(seer,seats,true).secret),names[wolf]+' · Ác')
   assert.equal(g.view(wolf,seats,true).secret,'')
   assert.ok(g.living.every(i=>g.allowed(i)&&!g.targets(i).length))
   expire(g,300)
@@ -288,7 +288,7 @@ test('recommendations follow room size and custom seers receive independent resu
   g.enter('Night','',35)
   seers.forEach((id,k)=>assert.ok(g.choose(id,targets[k],g.token)))
   g.tick(ids,Infinity)
-  seers.forEach((id,k)=>assert.equal(g.view(id,ids,true).secret,names[targets[k]]+' is '+g.roles[targets[k]]+'.'))
+  seers.forEach((id,k)=>assert.equal(g.view(id,ids,true).secret,names[targets[k]]+' · '+['Evil','Good'][k]))
   assert.equal(g.view(targets[0],ids,true).secret,'')
 })
 
@@ -306,10 +306,10 @@ test('card library includes the new roles and counts both wolf types',()=>{
   assert.equal(roles.length,17)
   assert.ok(deckError({...g.deck,'Wolf Mage':3,Villager:0},8))
   for(const i of g.living)assert.equal(g.view(i,g.roster,true).pack.length,g.wolf(i)?2:0)
-  for(const [role,name] of [['Alpha Wolf','Sói Alpha'],['Serial Killer','Kẻ giết người'],['Hunter','Thợ săn'],['Enchanter','Người phù phép'],['Missionary','Người truyền giáo'],['Jester','Chán đời'],['Witch','Phù thủy'],['Wolf Mage','Sói pháp sư']])
+  for(const [role,name] of [['Alpha Wolf','Sói Alpha'],['Serial Killer','Kẻ giết người'],['Hunter','Thợ săn'],['Enchanter','Kẻ phù phép'],['Missionary','Kẻ truyền giáo'],['Jester','Chán đời'],['Witch','Phù thủy'],['Wolf Mage','Sói pháp sư']])
     assert.equal(translate('vi',role),name)
 })
-test('a hidden wolf hunts with the pack but appears as a villager when inspected',()=>{
+test('a Wolf Mage hunts with the pack but reads as Unknown',()=>{
   const g=specialGame(),wolf=g.roles.indexOf('Wolf Mage'),seer=g.roles.indexOf('Seer')
   g.enter('Night','',35)
   assert.equal(g.channel(wolf),'Pack')
@@ -317,7 +317,7 @@ test('a hidden wolf hunts with the pack but appears as a villager when inspected
   assert.ok(g.choose(seer,wolf,g.token))
   assert.ok(g.choose(wolf,g.roles.indexOf('Mayor'),g.token))
   g.tick(g.roster,Infinity)
-  assert.equal(announcement('vi',g.secrets[seer]),names[wolf]+' là Dân làng.')
+  assert.equal(announcement('vi',g.secrets[seer]),names[wolf]+' · Không rõ')
   assert.equal(g.alive[g.roles.indexOf('Mayor')],false)
 })
 test('guard blocks a bite but cannot protect the same player twice in a row',()=>{
@@ -559,7 +559,7 @@ test('only confirmed lovers see their partner’s true role, including a wolf ma
   g.choose(seer,wolf,g.token)
   g.choose(wolf,g.roles.indexOf('Villager'),g.token)
   expire(g,60)
-  assert.equal(view(seer).secret,names[wolf]+' is Villager.')
+  assert.equal(view(seer).secret,names[wolf]+' · Unknown')
   assert.equal(view(seer).partner.role,'Wolf Mage')
   assert.equal(view(wolf).partner.role,'Seer')
 })
@@ -1522,4 +1522,47 @@ test('pending bot votes resolve immediately after the last human vote',()=>{
   assert.ok(g.choose(0,-1,ballot,[0]))
   assert.notEqual(g.token,ballot)
   assert.equal(g.choose(0,-1,ballot,[0]),false)
+})
+
+test('inspections reveal only the nature of each role, in both languages',()=>{
+  const expected={
+    Evil:['Werewolf','Alpha Wolf'],
+    Unknown:['Wolf Mage','Witch','Hunter','Officer','Jester','Missionary','Serial Killer'],
+    Good:['Villager','Seer','Guardian','Mayor','Cupid','Medium','Enchanter','Priest']
+  }
+  assert.deepEqual(Object.values(expected).flat().sort(),[...roles].sort())
+  for(const [result,group] of Object.entries(expected)){
+    for(const role of group){
+      const g=new Match()
+      startPlaying(g)
+      g.roles[0]='Seer'
+      g.roles[1]=role
+      assert.ok(g.choose(0,1,g.token))
+      const secret=g.view(0,seats,true).secret
+      assert.equal(secret,names[1]+' · '+result)
+      assert.equal(announcement('vi',secret),names[1]+' · '+translate('vi',result))
+      assert.equal(g.view(1,seats,true).secret,'')
+    }
+  }
+})
+
+test('both lovers read as Unknown across teams or with any independent partner',()=>{
+  for(const [a,b,first,second] of [
+    ['Werewolf','Villager','Unknown','Unknown'],
+    ['Jester','Missionary','Unknown','Unknown'],
+    ['Alpha Wolf','Jester','Unknown','Unknown'],
+    ['Villager','Missionary','Unknown','Unknown'],
+    ['Werewolf','Alpha Wolf','Evil','Evil'],
+    ['Wolf Mage','Werewolf','Unknown','Evil'],
+    ['Villager','Hunter','Good','Unknown']
+  ]){
+    const g=new Match()
+    startPlaying(g)
+    g.roles.splice(0,4,a,b,'Seer','Seer')
+    g.lovers=[0,1]
+    assert.ok(g.choose(2,0,g.token))
+    assert.ok(g.choose(3,1,g.token))
+    assert.equal(g.view(2,seats,true).secret,names[0]+' · '+first)
+    assert.equal(g.view(3,seats,true).secret,names[1]+' · '+second)
+  }
 })

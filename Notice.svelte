@@ -1,14 +1,16 @@
 <script lang="ts">
   import {announcementParts,noticeParts,type TextKey} from './i18n'
-  import {ui} from './session.svelte'
+  import {t,ui} from './session.svelte'
 
   let props:{line:string}|{message:TextKey,name?:string,causes?:TextKey[]}=$props()
-  let parts=$derived('line' in props
+  let parts:ReturnType<typeof noticeParts>&{reading?:TextKey}=$derived('line' in props
     ?announcementParts(ui.settings.language,props.line)
     :noticeParts(ui.settings.language,props.message,props.name,undefined,props.causes))
 </script>
 
-{parts.before}{#if parts.name}<strong class="player-name">{parts.name}</strong>{/if}{parts.after}
+{parts.before}{#if parts.name}<strong class="player-name">{parts.name}</strong>{/if}{#if parts.reading}
+  {' · '}<strong class={'nature-value '+parts.reading}>{t('Nature')} {t(parts.reading)}</strong>
+{:else}{parts.after}{/if}
 
 <style>
   .player-name{

@@ -2,6 +2,7 @@
   import {tick} from 'svelte'
   import {t} from './session.svelte'
   import {roles,descriptions,isWolf,team,total,type Deck,type Role} from './deck'
+  import RoleNature from './RoleNature.svelte'
   import RoleArt from './RoleArt.svelte'
   let {deck,n,error,change,clear,back}:{
     deck:Deck,n:number,error:string|null,change:(role:Role,delta:number)=>void,clear:()=>void,back:()=>void
@@ -42,7 +43,7 @@
       {/each}
     </div>
     <div class="info">
-      <b>{t(current)}</b> · <span class={{wolf:isWolf(current)}}>{t(team(current))}</span>
+      <b>{t(current)}</b> · <span class={{wolf:isWolf(current)}}>{t(team(current))}</span> <RoleNature role={current}/>
       <div>{t(descriptions[current])}</div>
     </div>
   </section>

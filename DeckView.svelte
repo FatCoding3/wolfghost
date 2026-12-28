@@ -1,6 +1,7 @@
 <script lang="ts">
   import {t} from './session.svelte'
   import {roles,descriptions,isWolf,team,total,type Deck} from './deck'
+  import RoleNature from './RoleNature.svelte'
   import RoleArt from './RoleArt.svelte'
 
   let {deck}:{deck:Deck}=$props()
@@ -17,8 +18,8 @@
           <b>×{deck[role]}</b>
         </div>
         <div>
-          <small class={{wolf:isWolf(role)}}>{t(team(role))}</small>
           <h3>{t(role)}</h3>
+          <small class={{wolf:isWolf(role)}}>{t(team(role))} <RoleNature {role}/></small>
           <p>{t(descriptions[role])}</p>
         </div>
       </article>
@@ -38,9 +39,9 @@
   .art{position:relative;flex:none;width:92px;filter:drop-shadow(0 4px 6px #0008)}
   b{position:absolute;right:-7px;top:-6px;border-radius:18px;background:linear-gradient(#ffeac0,#f0af58);
     border:2px solid #fff0c0;color:#301b10;padding:0 6px;font-size:14px;box-shadow:0 0 0 2px #382330}
-  small{color:#96e7d6;font-size:12px;font-weight:600}
+  small{display:block;letter-spacing:normal;margin:2px 0 6px;color:#96e7d6;font-size:12px;font-weight:600}
   .wolf{color:#ffa98e}
-  h3{margin:2px 0 6px;color:#ffe1ab;font: bold 21px Georgia,serif}
+  h3{margin:0;color:#ffe1ab;font: bold 21px Georgia,serif}
   p{margin:0;font-size:14px;line-height:1.45;color:#dee3ec}
   @media(max-width:740px){
     .cards{grid-template-columns:1fr;padding:10px;gap:8px}

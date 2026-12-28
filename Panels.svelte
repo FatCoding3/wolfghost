@@ -48,7 +48,7 @@
     </section>
   {:else if ui.panel==='prediction'}
     <ReportCard heading={t('Seer')+' · '+t('Night {name}',String(s.inspectedNight))}
-      title={t('Prediction result')} icons={['prediction']} accent="#d7b5ff" last={!s.nightEvents.length} next={finishPrediction}>
+      title={t('Prediction result')} icons={['prediction']} accent="#fff" last={!s.nightEvents.length} next={finishPrediction}>
       <Notice line={s.secret}/>
     </ReportCard>
   {:else if ui.panel==='report'}

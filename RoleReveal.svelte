@@ -1,6 +1,7 @@
 <script lang="ts">
   import {descriptions,team,type Role} from './deck'
   import {t,ui,closePanel,confirmReady} from './session.svelte'
+  import RoleNature from './RoleNature.svelte'
   import RoleArt from './RoleArt.svelte'
   import RoleNotes from './RoleNotes.svelte'
   import Logo from './Logo.svelte'
@@ -31,7 +32,7 @@
     <div class="copy">
       {#if dealing}<div class="eyebrow">{t('Your role')}</div>{/if}
       <h2>{name}</h2>
-      <div class="team">{t(side)}</div>
+      <div class="team">{t(side)} <RoleNature {role} partner={s.partner?.role}/></div>
       <p>{t(descriptions[role])}</p>
       <div class="notes"><RoleNotes/></div>
       {#if dealing}

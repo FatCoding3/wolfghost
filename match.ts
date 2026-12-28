@@ -1,6 +1,6 @@
 import {eventSeconds,reportCards,type NightEvent} from './nightEvents.ts'
 import {sameName,validProfile,type Animal} from './profiles.ts'
-import {defaultDurations,emptyDeck,isWolf,deckError,plannedSize,ready,recommend,roles as cardTypes, type Role,type Setup} from './deck.ts'
+import {defaultDurations,emptyDeck,isWolf,seerResult,deckError,plannedSize,ready,recommend,roles as cardTypes, type Role,type Setup} from './deck.ts'
 export const names = ['Rowan','Ash','Willow','Briar','Sage','Hazel','Flint','Ivy','Ember','Rune','Fern','Atlas','Luna','Pine','Vale','Echo']
 export const seats = names.map((_,i)=>i)
 export const spare=-1
@@ -477,8 +477,9 @@ export class Match {
   private recordChoice(i:number,target:number){
     this.choices.set(i,target)
     if(this.phase==='Night'&&this.nightStep==='Hunt'&&this.roles[i]==='Seer'){
-      const seen=this.roles[target]==='Wolf Mage'?'Villager':this.roles[target]
-      this.secrets[i]=this.names[target]+' is '+seen+'.'
+      const partner=this.lovers.includes(target)?this.lovers.find(id=>id!==target):undefined
+      const result=seerResult(this.roles[target],partner==null?undefined:this.roles[partner])
+      this.secrets[i]=this.names[target]+' · '+result
       this.inspectedNight[i]=this.day
     }
   }

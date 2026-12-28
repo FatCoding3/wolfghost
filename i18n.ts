@@ -1,4 +1,4 @@
-import {roles} from './deck.ts'
+import {roles,readings} from './deck.ts'
 
 export type Language='en'|'vi'
 
@@ -65,16 +65,16 @@ const vi={
   'Your final shot':'Phát súng cuối của bạn',
   'Choose a living player to shoot or skip your turn.':'Chọn một người còn sống để bắn hoặc bỏ qua lượt.',
   'Wait for your turn to take your final shot.':'Hãy chờ đến lượt bạn bắn phát súng cuối.',
-  'Hunter shot':'Phát súng cuối','Missionary wins':'Người truyền giáo thắng',
+  'Hunter shot':'Phát súng cuối','Missionary wins':'Kẻ truyền giáo thắng',
   'Shoot {name}':'Bắn {name}','Silence {name}':'Cấm nói {name}','Recruit {name}':'Kết nạp {name}',
   'Silenced today':'Hôm nay bạn không thể nói hoặc nhắn tin.',
   'Recruited':'Đã kết nạp','You have joined a cult.':'Bạn đã gia nhập giáo phái.',
   '{name} was shot.':'{name} đã bị bắn.',
   'Hunter':'Thợ săn',
   'If you die at night or are hanged by day, you may shoot a survivor before the results are announced. No shot if you die in detention.':'Nếu chết ban đêm hoặc bị treo cổ ban ngày, bạn được bắn một người còn sống trước khi công bố kết quả. Không được bắn nếu chết trong lúc bị giam.',
-  'Enchanter':'Người phù phép',
+  'Enchanter':'Kẻ phù phép',
   'Silence yourself or another player for the next day, blocking voice and text chat.':'Mỗi đêm chọn chính mình hoặc người khác để cấm nói và nhắn tin suốt ngày hôm sau.',
-  'Missionary':'Người truyền giáo',
+  'Missionary':'Kẻ truyền giáo',
   'Recruit yourself or another player each night. Win alone if you survive and all other survivors have joined. Members keep their roles and win conditions.':'Mỗi đêm có thể kết nạp chính mình hoặc người khác. Bạn thắng một mình nếu còn sống và mọi người sống khác đều đã gia nhập. Thành viên giữ nguyên vai trò và điều kiện thắng.',
   'Alpha Wolf':'Sói Alpha',
   'Vote to bite any living player, including yourself or another wolf. Your vote counts twice. Daytime votes count once.':'Bạn có thể chọn bất kỳ người còn sống nào, kể cả mình hoặc sói khác làm con mồi. Phiếu của bạn tính gấp đôi. Ban ngày, bạn vẫn có một phiếu.',
@@ -83,13 +83,14 @@ const vi={
   'Wolf Mage':'Sói pháp sư','Guardian':'Bảo vệ','Witch':'Phù thủy','Mayor':'Trưởng làng',
   'Jester':'Chán đời','Independent':'Phe độc lập','Protect {name}':'Bảo vệ {name}',
   'Each night, vote to bite any living player, including yourself or another wolf.':'Mỗi đêm, bạn có thể bỏ phiếu cắn bất kỳ người còn sống nào, kể cả mình hoặc sói khác.',
-  'Vote to bite any living player, including yourself or another wolf. The Seer sees you as a Villager.':'Bạn có thể bỏ phiếu cắn bất kỳ người còn sống nào, kể cả mình hoặc sói khác. Khi bị soi, bạn hiện là Dân làng.',
-  'Find wolves through discussion and voting. You may nominate yourself.':'Thảo luận và bỏ phiếu để tìm và loại sói. Bạn có thể tự đề cử.',
-  'Inspect one player each night. You see the result privately as soon as you confirm. You cannot inspect yourself. Wolf Mages appear as Villagers.':'Mỗi đêm soi một người. Chỉ bạn thấy kết quả ngay khi xác nhận. Không thể tự soi. Sói pháp sư hiện là Dân làng.',
+  'Vote to bite any living player, including yourself or another wolf. The Seer sees you as Unknown.':'Bạn có thể bỏ phiếu cắn bất kỳ người còn sống nào, kể cả mình hoặc sói khác. Khi bị soi, bạn hiện là Không rõ.',
+  'Find wolves through discussion and voting.':'Thảo luận và bỏ phiếu để tìm và loại sói.',
+  'Inspect one other player each night. You immediately see Good, Evil or Unknown.':'Mỗi đêm, soi một người khác để biết ngay kết quả Thiện, Ác hoặc Không rõ.',
+  'Nature':'Bản chất','Good':'Thiện','Evil':'Ác','Unknown':'Không rõ','{name} · {role}':'{name} · {role}',
   'Protect yourself or another player from wolf bites, poison and the Serial Killer. Choose a different player the next night.':'Bảo vệ mình hoặc người khác khỏi sói cắn, thuốc độc và đòn của Kẻ giết người. Không được bảo vệ cùng một người hai đêm liên tiếp.',
-  'You may nominate yourself. Your exile vote counts twice.':'Bạn có thể tự đề cử. Phiếu đuổi của bạn được tính gấp đôi.',
+  'Your exile vote counts twice.':'Phiếu đuổi của bạn được tính gấp đôi.',
   'Choose whether to heal at the start of the shared night turn. One potion saves one player from bites, knife attacks or poison, in that order of priority. It is spent only on a rescue. Poison yourself or another player, even on the same night. One of each per game.':'Đầu đêm, chọn có dùng bình cứu hay không. Bình cứu một người khỏi sói cắn, đòn của Kẻ giết người hoặc thuốc độc, theo thứ tự ưu tiên đó. Chỉ mất bình khi cứu được người. Có thể đầu độc chính mình hoặc người khác cùng đêm. Mỗi loại có một bình.',
-  'Win alone if the village votes you out on any day. You may nominate yourself. Other deaths do not count.':'Thắng một mình nếu bị bỏ phiếu đuổi vào bất kỳ ngày nào. Bạn có thể tự đề cử. Chết vì lý do khác không tính.',
+  'Win alone if the village votes you out on any day. Other deaths do not count.':'Thắng một mình nếu bị bỏ phiếu đuổi vào bất kỳ ngày nào. Chết vì lý do khác không tính.',
   'Jester wins':'Chán đời thắng',
   'Poison {name}':'Đầu độc {name}',
   'Poisoned · {name}':'Đã chọn đầu độc · {name}',
@@ -245,6 +246,7 @@ notice('{name} was shot.')
 notice('Deaths last night · {name}')
 notice('{name} was spared.')
 notice('{name} was taken by the pack.')
+for(const result of readings)notice('{name} · {role}',result)
 for(const role of roles){
   notice('{name} was exiled · {role}',role)
   notice('{name} is {role}.',role)
@@ -261,7 +263,11 @@ export function announcementParts(lang:Language,line:string){
   for(const {key,prefix,suffix,role} of notices){
     if(line.startsWith(prefix)&&line.endsWith(suffix)){
       const name=line.slice(prefix.length,line.length-suffix.length)
-      if(name)return noticeParts(lang,key,name,role)
+      if(name){
+        const parts=noticeParts(lang,key,name,role)
+        if(key==='{name} · {role}'&&role)return {...parts,reading:role}
+        return parts
+      }
     }
   }
   return {before:line,name:'',after:''}
