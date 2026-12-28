@@ -37,7 +37,7 @@ jobs:
           import {appendFileSync} from 'node:fs'
           const url = new URL('/health', process.env.VITE_RELAY_URL)
           const response = await fetch(url, {redirect:'error',signal:AbortSignal.timeout(10000)})
-          const status = response.ok ? await response.json() : {}
+          const status = response.ok && response.headers.get("content-type")?.includes("application/json") ? await response.json() : {}
           const ready = status.ready === true && status.protocol === 1
           if (!ready) console.log('::warning::Deploy the Cloudflare room Worker first, then run Publish Wolfghost again. The current site stays live.')
           appendFileSync(process.env.GITHUB_OUTPUT, 'ready=' + ready + '\n')

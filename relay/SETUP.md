@@ -12,7 +12,7 @@ Dùng Worker hiện có `wolfghost-relay`. Không cần tạo Worker, mật kh�
 
 1. Ngay trong **Settings**, mở **Builds** hoặc **Build** → **Connect**.
 2. Chọn **GitHub** và cấp quyền cho kho **FatCoding3/wolfghost**. Có thể chỉ chọn kho này.
-3. Chọn nhánh triển khai **main**. Trong phần cấu hình nâng cao điền các mục sau.
+3. Thư mục gốc của kho và thư mục `relay` đều có cấu hình triển khai cùng Worker. Chọn nhánh triển khai **main**. Trong phần cấu hình nâng cao điền các mục sau.
 
 | Mục | Giá trị |
 |---|---|

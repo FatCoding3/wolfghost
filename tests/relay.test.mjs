@@ -78,3 +78,12 @@ test('only hosts need the password, joining never hands out TURN credentials',as
   assert.equal(host.username,'u')
   assert.deepEqual(routes,[['ABC234','https://room/join'],[host.code,'https://room/create']])
 })
+
+test('both Cloudflare build roots deploy the same Worker and bindings',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const read=async path=>(await readFile(new URL(path,import.meta.url),'utf8')).replace(/^#.*\n/gm,'')
+  const root=await read('../wrangler.toml')
+  const relay=await read('../relay/wrangler.toml')
+  assert.ok(root.includes('main = "relay/worker.mjs"'))
+  assert.equal(root.replace('relay/worker.mjs','worker.mjs'),relay)
+})
