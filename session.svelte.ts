@@ -1,9 +1,10 @@
+import {hunterNotice,updateHistory,type HistoryRow} from './history'
 import {pendingSeat,waitingSeat,waitingTable,type WaitingSeat,type WaitingView} from './waiting'
 import {availableProfile,defaultProfile,loadProfile,readProfile,sameName,storeProfile,type Profile} from './profiles'
 import {defaultDurations,setupError,type Setup} from './deck'
 import {Match,count,seats,openRoom,type View} from './match'
 import {normalPeriod,fastestPeriod,type Gesture} from './controls'
-import {posePacket,roomPacket,spectatorPacket,readMotion} from './poses'
+import {motionHz,posePacket,roomPacket,spectatorPacket,readMotion} from './poses'
 import {createScene,type LobbyName} from './scene'
 import {soundscape} from './sound'
 import {Voice} from './voice'
@@ -12,12 +13,12 @@ import {Link} from './network'
 import {translate,type TextKey} from './i18n'
 
 
-type Panel='role'|'dayAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
+type Panel='history'|'hunterNotice'|'report'|'role'|'dayAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
 export const panelKeys:Partial<Record<NonNullable<Panel>,string>>={
-  settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',dayAction:'H'
+  history:'J',settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',dayAction:'H'
 }
 type Signal={kind:Gesture,period:number}
-type Input={ready?:boolean,dayAction?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:unknown,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}
+type Input={readReport?:boolean,ready?:boolean,dayAction?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:unknown,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}
 
 let game=new Match()
 const voice=new Voice(),peers=new Map<number,Link>()
@@ -28,7 +29,7 @@ let guest:Link|undefined,pending:Link|undefined
 let sounds:ReturnType<typeof soundscape>|undefined
 let scene:ReturnType<typeof createScene>
 let deadline=0
-const speechLevels=new Uint8Array(count)
+const speechLevels=new Uint8Array(count),outgoingLevels=new Uint8Array(count)
 const yaws=seats.map(()=>0),pitches=[...yaws]
 const humans=()=>[0,...peers.keys()]
 
@@ -56,6 +57,7 @@ class Interface {
   confirmTarget=$state(-1)
   gesture=$state<Signal|null>(null)
   seconds=$state(0)
+  history=$state.raw<HistoryRow[]>([])
   messages=$state.raw<string[]>([])
   chatOpen=$state(false)
   unread=$state(0)
@@ -195,6 +197,9 @@ function sitOutside(link:Link,queued:boolean,profile?:Profile,previous?:number){
 function publish(){
   if(game.phase==='Lobby')for(const [id,person] of waiting)if(person.queued)takeSeat(id)
   const ids=humans()
+  const previous=ui.view
+  if((game.phase==='Discussion'&&!previous.nightEvents.length&&previous.phase!=='Discussion')||
+     (game.phase==='Night'&&!previous.dayEvents.length&&previous.phase!=='Night'))game.beginReport(ids)
   receive(game.view(0,ids,ui.hosting))
   const outside=Array.from(waiting.values(),p=>p.profile)
   const table=waitingTable(game)
@@ -209,6 +214,8 @@ function publish(){
 }
 function receive(view:View){
   const old=ui.view
+  ui.history=updateHistory(ui.history,old,view)
+  if(ui.panel==='history'&&view.token!==old.token)closePanel()
   if(ui.menu||view.token!==old.token)sounds?.transition(view.phase)
   else if((old.choice==null&&view.choice!=null)||view.couple.length>old.couple.length)sounds?.confirm()
   for(const id of old.humans)if(!view.humans.includes(id)){
@@ -221,19 +228,24 @@ function receive(view:View){
       if(!ui.menu&&view.phase==='Lobby')disconnectMic()
       ui.messages=[];ui.unread=0;ui.chatOpen=false
     }
-    if(ui.menu||moved||view.phase==='Night'||old.phase==='Night'||old.id!==view.id){
+    if(ui.menu||moved||view.phase==='Night'||view.isNight!==old.isNight||old.id!==view.id){
       ui.gesture=null;scene.reset(view);yaws.fill(0);pitches.fill(0)
     }
     if(old.phase==='Lobby'&&view.phase!=='Lobby'&&ui.panel)closePanel()
     if(view.phase==='Reveal'&&old.phase!=='Reveal')show('role')
     if(old.phase==='Reveal'&&view.phase!=='Reveal'&&ui.panel==='role')closePanel()
-    speechLevels.fill(0)
+    speechLevels.fill(0);outgoingLevels.fill(0)
   }
   if(old.channel!==view.channel)ui.chatOpen=false
   if(ui.panel==='confirm'&&(old.token!==view.token||view.choice!=null||!view.targets.includes(ui.confirmTarget)))closePanel()
   if(ui.panel==='dayAction'&&(old.token!==view.token||!view.dayTargets.includes(ui.confirmTarget)))closePanel()
   if(ui.panel==='heal'&&(old.token!==view.token||!view.potions?.askHeal))closePanel()
   if(ui.panel==='ballot'&&(old.token!==view.token||view.choice!=null||!view.targets.includes(view.accused)))closePanel()
+  if(ui.panel==='report'&&view.phase!==old.phase)closePanel()
+  if(ui.panel==='hunterNotice'&&!view.shotByHunter&&view.hunter<0)closePanel()
+  if(hunterNotice(old,view))show('hunterNotice')
+  if((view.nightEvents.length&&!old.nightEvents.length&&(old.phase==='Night'||old.phase==='Hunter shot'))||
+     (view.dayEvents.length&&!old.dayEvents.length))show('report')
   scene.customize(view)
   ui.view=view;ui.menu=false
   deadline=view.remaining?Date.now()+view.remaining:0
@@ -249,7 +261,7 @@ export function arrows(key:string){
     scene.step(view,key==='ArrowLeft'?-1:1)
     return
   }
-  if(!view.alive[view.id]&&view.phase!=='Night')return
+  if(!view.alive[view.id]&&!view.isNight)return
   const kind:Gesture=key==='ArrowUp'?'nod':'shake'
   const period=scene.gesture(view.id,kind)
   const signal={kind,period}
@@ -278,6 +290,11 @@ export function decideHeal(save:boolean){
   if(ui.panel!=='heal'||!ui.view.potions?.askHeal||!ui.seconds)return
   submit({heal:save,token:ui.view.token})
 }
+export function finishReport(){
+  if(ui.panel!=='report')return
+  closePanel()
+  if(ui.view.phase==='Discussion'||ui.view.phase==='Night')submit({readReport:true,token:ui.view.token})
+}
 export function confirmReady(){
   if(ui.view.waitingForReady?.includes(ui.view.id))submit({ready:true,token:ui.view.token})
 }
@@ -289,12 +306,12 @@ export function point(target:number){
   if(ui.menu||ui.panel)return
   submit({point:target,token:ui.view.token})
 }
-export function actionLabel(target:number){
+export function actionKey():TextKey{
   const s=ui.view
-  return t(s.phase==='Nomination'?'Nominate {name}':s.nightStep==='Pairing'?'Pair {name}':
+  return s.phase==='Nomination'?'Nominate {name}':s.nightStep==='Pairing'?'Pair {name}':
     s.phase==='Hunter shot'?'Shoot {name}':s.role==='Enchanter'?'Silence {name}':s.role==='Missionary'?'Recruit {name}':
     s.role==='Officer'?'Execute {name}':s.role==='Medium'?'Revive {name}':
-    s.role==='Serial Killer'?'Kill {name}':s.role==='Witch'?'Poison {name}':s.role==='Seer'?'Inspect {name}':s.role==='Guardian'?'Protect {name}':'Hunt {name}',s.names[target])
+    s.role==='Serial Killer'?'Kill {name}':s.role==='Witch'?'Poison {name}':s.role==='Seer'?'Inspect {name}':s.role==='Guardian'?'Protect {name}':'Hunt {name}'
 }
 export function choose(value:number){
   const view=ui.view
@@ -339,6 +356,10 @@ function handle(i:number,data:Input){
     if(data.ready===true&&game.confirmReady(i,data.token))publish()
     return
   }
+  if(data.readReport===true){
+    if(game.finishReport(i,data.token))publish()
+    return
+  }
   if(data.profile!==undefined){
     const profile=readProfile(data.profile)
     const ok=!!profile&&![...waiting.values()].some(p=>sameName(p.profile.name,profile.name))&&game.setProfile(i,profile)
@@ -367,11 +388,11 @@ function handle(i:number,data:Input){
     if(game.setSkip(i,data.skip,data.token,humans()))publishAction(i,data.token)
     return
   }
-  if(validSignal(data.signal)&&(game.alive[i]||game.phase==='Night')){
+  if(validSignal(data.signal)&&(game.alive[i]||game.isNight)){
     const {kind,period}=data.signal
     for(const {link} of waiting.values())link.send({id:i,signal:{kind,period}})
     if(i!==0&&game.seesMotion(0,i))scene.gesture(i,kind,period)
-    for(const [id,peer] of peers)if(id!==i&&game.seesMotion(id,i))peer.send({id,token:game.token,signal:{kind,period}})
+    for(const [viewer,peer] of peers)if(viewer!==i&&game.seesMotion(viewer,i))peer.send({id:i,token:game.token,signal:{kind,period}})
   }else if(data.point!=null?game.point(i,data.point,data.token):data.vote!=null&&game.choose(i,data.vote,data.token,humans())){
     publishAction(i,data.token)
   }else if(typeof data.chat==='string'&&game.allowed(i)){
@@ -460,6 +481,7 @@ function enterWaiting(watch:WaitingView){
   const view=game.view(0,[],false)
   view.id=-1
   view.phase=watch.night?'Night':'Lobby'
+  view.isNight=watch.night
   view.roster=watch.table.map(p=>p.id)
   view.visibleMotion=view.roster
   for(const p of watch.table){
@@ -536,19 +558,20 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
       scene.gesture(data.id,data.signal.kind,data.signal.period)
     }
   }
+  const motionCursor={}
   link.onmotion=packet=>{
     if(host){
       const id=seatOf.get(link)
-      if(id===undefined||peers.get(id)!==link||(!game.alive[id]&&game.phase!=='Night'))return
-      const pose=readMotion(packet,game.token,2)
+      if(id===undefined||peers.get(id)!==link||(!game.alive[id]&&!game.isNight))return
+      const pose=readMotion(packet,game.token,2,motionCursor)
       if(pose)decode(pose,id,0)
     }else if(guest===link){
       if(ui.watch){
-        const frame=readMotion(packet,Number(ui.watch.night),count*2)
+        const frame=readMotion(packet,Number(ui.watch.night),count*2,motionCursor)
         if(frame)for(const i of ui.view.humans)decode(frame,i,2*i)
         return
       }
-      const frame=readMotion(packet,ui.view.token,count*3)
+      const frame=readMotion(packet,ui.view.token,count*3,motionCursor)
       if(!frame)return
       speechLevels.fill(0)
       for(const i of ui.view.humans){
@@ -588,23 +611,30 @@ function tick(){
   const state=ui.view
   if(!state.online)return
   const active=voice.update(guest?null:game,yaws)
+  if(guest)return
+  outgoingLevels.fill(0)
+  for(const i of active){
+    const rms=voice.sources.get(i)!.level
+    outgoingLevels[i]=Math.min(255,Math.round(570*Math.sqrt(rms)))
+  }
+  speechLevels.set(outgoingLevels)
+  for(const i of active)if(!game.canHear(0,i))speechLevels[i]=0
+}
+
+// Reuse the 15 Hz voice levels between head updates.
+function sendMotion(){
+  const state=ui.view
+  if(ui.menu||ui.watch||!state.online)return
   if(guest){
-    if(state.phase==='Night'||state.alive[state.id])
+    if(state.isNight||state.alive[state.id])
       guest.fast(posePacket(state.token,yaws[state.id],pitches[state.id]))
   }else{
     if(waiting.size){
-      const frame=spectatorPacket(state.phase==='Night',state.humans,yaws,pitches)
+      const frame=spectatorPacket(state.isNight,state.humans,yaws,pitches)
       for(const {link} of waiting.values())link.fast(frame)
     }
-    // Reuse the speaking byte in each seat's pose for the mic level.
-    speechLevels.fill(0)
-    for(const i of active){
-      const rms=voice.sources.get(i)!.level
-      speechLevels[i]=Math.min(255,Math.round(570*Math.sqrt(rms)))
-    }
     for(const [id,link] of peers)
-      link.fast(roomPacket(game,id,state.humans,yaws,pitches,speechLevels))
-    for(const i of active)if(!game.canHear(0,i))speechLevels[i]=0
+      link.fast(roomPacket(game,id,state.humans,yaws,pitches,outgoingLevels))
   }
 }
 export function initialize(canvas:HTMLCanvasElement){
@@ -618,14 +648,15 @@ export function initialize(canvas:HTMLCanvasElement){
   function render(ms:number){
     if(!ui.menu||ui.watch||ms-previous>=32){
       previous=ms
-      scene.render(ms,ui.view,yaws,pitches,speechLevels,ui.menu,ui.panel==='confirm'?ui.confirmTarget:-1,ui.watch?ui.follow:null,ui.front,ui.lobbyName)
+      scene.render(ms,ui.view,yaws,pitches,speechLevels,ui.menu,ui.panel==='confirm'?ui.confirmTarget:-1,ui.watch?ui.follow:null,ui.front,ui.lobbyName,ui.panel==='report')
     }
     frame=requestAnimationFrame(render)
   }
   frame=requestAnimationFrame(render)
   const interval=setInterval(tick,1000/15)
+  const motionInterval=setInterval(sendMotion,1000/motionHz)
   return ()=>{
-    clearTimeout(gestureTimer);cancelAnimationFrame(frame);clearInterval(interval)
+    clearTimeout(gestureTimer);cancelAnimationFrame(frame);clearInterval(interval);clearInterval(motionInterval)
     for(const link of [pending,guest,...peers.values()]){
       if(link){link.onclose=()=>{};link.close()}
     }

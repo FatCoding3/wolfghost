@@ -6,6 +6,8 @@
   import {count,openRoom} from './match'
   import {cameraSteps,cameraViews} from './settings'
   import MatchCard from './MatchCard.svelte'
+  import SkipButton from './SkipButton.svelte'
+  import ButtonLabel from './ButtonLabel.svelte'
   import Comms from './Comms.svelte'
   import Waiting from './Waiting.svelte'
   import Logo from './Logo.svelte'
@@ -171,6 +173,7 @@
   }
 </script>
 
+<ButtonLabel/>
 <svelte:window onwheel={zoom} onkeydown={keydown} onkeyup={e=>{if(e.key.toUpperCase()==='M')press(false)}} onblur={()=>{press(false);release()}}/>
 <canvas bind:this={canvas} id="scene" aria-label={t('Look around the campfire')}></canvas>
 <div class={{home:ui.menu&&!ui.watch,lobby:!ui.menu&&lobby}}>
@@ -178,29 +181,35 @@
     <Waiting watch={ui.watch} {toggleChat}/>
   {:else}
   {#if !ui.menu&&!revealing}
-  <header>
-      <button id="deck" title={t('Deck')} aria-label={t('Deck')} aria-keyshortcuts={panelKeys.deck} aria-haspopup="dialog" onclick={()=>show('deck')}>
+  <header class="game-bar">
+      <button id="deck" aria-label={t('Deck')} aria-keyshortcuts={panelKeys.deck} aria-haspopup="dialog" onclick={()=>show('deck')}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
           <path d="M6 19 2 5l10-3 1 3"/><rect x="8" y="5" width="13" height="17" rx="2"/>
           <path d="m14.5 9 3 4.5-3 4.5-3-4.5z" fill="currentColor"/>
         </svg>
-        <span>{t('Deck')}</span>
       </button>
+      {#if !lobby}
+        <button id="history" aria-label={t('Event history')} aria-keyshortcuts={panelKeys.history} aria-haspopup="dialog" onclick={()=>show('history')}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 4v5h5M3.5 9a9 9 0 1 1 .2 7M12 7v5l4 2"/>
+          </svg>
+        </button>
+      {/if}
     <div>
       {#if playing&&typeof document.documentElement.requestPointerLock==='function'}
-        <button id="look" aria-pressed={ui.locked} aria-keyshortcuts="L" aria-label={lookLabel} title={lookLabel} onclick={toggleLook}>
+        <button id="look" aria-pressed={ui.locked} aria-keyshortcuts="L" aria-label={lookLabel} onclick={toggleLook}>
           <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true">
             <rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v5"/>
           </svg>
         </button>
       {/if}
-      <button id="settings" aria-keyshortcuts={panelKeys.settings} aria-haspopup="dialog" aria-label={t('Settings')} title={t('Settings')} onclick={()=>show('settings')}>
+      <button id="settings" aria-keyshortcuts={panelKeys.settings} aria-haspopup="dialog" aria-label={t('Settings')} onclick={()=>show('settings')}>
         <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" aria-hidden="true">
           <path d="M3 6h5m5 0h8M3 18h8m5 0h5M3 12h11m5 0h2"/>
           <circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="13" cy="18" r="2"/>
         </svg>
       </button>
-      <button id="help" aria-keyshortcuts={panelKeys.help} aria-haspopup="dialog" aria-label={t('How to play')} title={t('How to play')} onclick={()=>show('help')}>
+      <button id="help" aria-keyshortcuts={panelKeys.help} aria-haspopup="dialog" aria-label={t('How to play')} onclick={()=>show('help')}>
         <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14M5 9l4 .5M5 13l4 .5M15 9.5l4-.5m-4 4.5 4-.5"/></svg>
       </button>
     </div>
@@ -241,7 +250,7 @@
     </section>
     <div class={{'home-name':true,tall:ui.profile.animal==='Rabbit'||ui.profile.animal==='Deer'}}>
       <b>{ui.profile.name}</b>
-      <button id="home-profile" aria-haspopup="dialog" title={t('Character')} aria-label={t('Character')} onclick={()=>show('profile')}>
+      <button id="home-profile" aria-haspopup="dialog" aria-label={t('Character')} onclick={()=>show('profile')}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
           <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/>
         </svg>
@@ -284,9 +293,12 @@
       {:else if s.role!=='Undealt'}
         <MatchCard role={s.role}/>
       {/if}
-      {#if s.online}
-        <Comms {toggleChat}/>
-      {/if}
+      <div class="tools">
+        {#if s.online}<Comms {toggleChat}/>{/if}
+        {#if !lobby&&ui.panel!=='dayAction'&&ui.panel!=='confirm'&&ui.panel!=='heal'}
+          <SkipButton/>
+        {/if}
+      </div>
     </footer>
   {/if}
   {/if}

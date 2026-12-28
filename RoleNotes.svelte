@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {announcement} from './i18n'
+  import Notice from './Notice.svelte'
   import {finished} from './match'
   import {t,ui} from './session.svelte'
   let s=$derived(ui.view)
@@ -19,5 +19,5 @@
 {#if s.recruited}<div class="channel">{t('You have joined a cult.')}</div>{/if}
 {#if s.recruits.length}<div class="channel">{t('Recruited')} · {s.recruits.map(i=>s.names[i]).join(', ')}</div>{/if}
 {#if pack.length||s.secret}
-  <div id="secret">{pack.length?t('Pack')+' · '+pack.map(i=>s.names[i]).join(', '):announcement(ui.settings.language,s.secret)}</div>
+  <div id="secret">{#if pack.length}{t('Pack')} · <b>{pack.map(i=>s.names[i]).join(', ')}</b>{:else}<Notice line={s.secret}/>{/if}</div>
 {/if}

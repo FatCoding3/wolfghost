@@ -109,10 +109,10 @@ body:has(.home):after{background:linear-gradient(90deg,#070f23db,#0b182779 34%,t
 [role=alert]{color:#ffb59d}
 header>div,.tools{margin-left:auto}
 header>div{display:flex;align-items:center;gap:7px}
-#look,header :is(#settings,#help){width:var(--bar-size);height:var(--bar-size);padding:0;margin:0;border-radius:50%;display:grid;place-items:center}
-#look svg,header :is(#settings,#help) svg{width:21px;margin:0;color:inherit}
+header.game-bar button{width:var(--bar-size);height:var(--bar-size);padding:0;margin:0;border-radius:50%;display:grid;place-items:center}
+header.game-bar button svg{width:21px;margin:0;color:inherit}
 @media(max-width:700px),(max-height:550px){
-  #look svg,header :is(#settings,#help) svg{width:17px}
+  header.game-bar button svg{width:17px}
   header>div{gap:5px}
 }
 .tag.self{color:#ffda9d;border:1px solid #ffcf8999}
@@ -155,12 +155,6 @@ html:lang(vi) :is(#title,h2,#identity b){
   .speech-meter i:nth-child(5):before{animation-delay:-.09s}
 }
 @keyframes voice-wave{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
-#deck{display:flex;align-items:center;align-self:flex-start;color:#ffda9d;border-color:#ffd18b75;padding:11px 14px}
-#deck svg{width:21px;margin:0 8px 0 0;color:inherit}
-@media(max-width:700px),(max-height:550px){
-  #deck{padding:7px 10px}
-  #deck svg{width:17px;margin-right:5px}
-}
 .player-badges{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);
   display:flex;flex-direction:column;align-items:center;gap:3px;width:max-content}
 .player-badges>span:empty{display:none}
@@ -173,6 +167,8 @@ html:lang(vi) :is(#title,h2,#identity b){
 :root{--bar-top:clamp(8px,3vh,30px);--bar-size:44px;--edge:clamp(10px,4vh,42px)}
 header{top:var(--bar-top)}
 header button{min-height:var(--bar-size)}
+header :is(#deck,#history){color:#ffda9d;border-color:#ffd18b75}
+header #history{margin-left:8px}
 footer,#controls{bottom:var(--edge)}
 footer{align-items:flex-end}
 .tools{display:flex;gap:7px}
@@ -196,7 +192,7 @@ footer{align-items:flex-end}
 .lobby .actions button{margin:0;padding:15px 20px;font-size:16px;min-width:0}
 @media(max-width:1050px),(max-height:560px){
   :root{--bar-size:38px;--edge:12px}
-  header button,#deck,.tools button{font-size:12px;padding:7px 10px}
+  header button,.tools button{font-size:12px;padding:7px 10px}
   #phase{width:38%}
   #title{font-size:24px}
   #news,#hint,#identity,.roster span{font-size:12px}
@@ -271,9 +267,6 @@ footer{align-items:flex-end}
 #spectator-camera{font:600 14px system-ui;border-radius:12px;min-height:var(--bar-size);cursor:pointer}
 #spectator-camera option{background:#132138;color:#fff1d4}
 @media(max-width:640px){
-  #deck span{display:none}
-  #deck{width:var(--bar-size);justify-content:center;border-radius:50%;padding:0}
-  #deck svg{margin:0}
   #spectator-camera{font-size:12px}
   #controls .gold:enabled::before{display:none}
 }
@@ -308,4 +301,8 @@ footer{align-items:flex-end}
 @media(max-height:460px){
   .masthead h1{margin:1vh 0 3vh}
   .masthead nav button{padding:clamp(4px,1.6vh,8px) 4px;font-size:13px}
+}
+.night-status:not([hidden]){
+  display:inline-block;vertical-align:middle;width:max(24px,1.9em);height:max(24px,1.9em);margin:-.22em .35em -.15em -.18em;
+  background:center/contain no-repeat;filter:drop-shadow(0 1px 2px #050d1c88)
 }

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="144" height="144">
+  <title>Bị treo cổ</title>
+  <defs>
+    <linearGradient id="gem" x2="0" y2="1"><stop stop-color="#ffaa7e"/><stop offset="1" stop-color="#dd5348"/></linearGradient>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#ffe7b2"/><stop offset=".55" stop-color="#ad8053"/><stop offset="1" stop-color="#ffe7b2"/></linearGradient>
+    <radialGradient id="sky"><stop stop-color="#293f60"/><stop offset="1" stop-color="#0c172b"/></radialGradient>
+  </defs>
+  <g transform="translate(36 36)">
+    <circle r="35" fill="#091122"/>
+    <circle r="32" fill="url(#sky)" stroke="url(#rim)" stroke-width="2"/>
+    <path fill="#ffdc9d" d="M0-35 4-32 0-29-4-32ZM0 35 4 32 0 29-4 32ZM-35 0-32-4-29 0-32 4ZM35 0 32-4 29 0 32 4Z"/>
+    <path fill="url(#gem)" d="M-3-26H3V-6H-3Z"/>
+    <path fill="#fff0bf" d="M-3-23 3-26V-22L-3-19Z"/>
+    <path fill="url(#gem)" fill-rule="evenodd" d="M-4-12H4L16 3 18 12 13 21 0 26-13 21-18 12-16 3ZM-2-6H2L11 5 12 11 9 17 0 20-9 17-12 11-11 5Z"/>
+    <path fill="#ffda94" d="M-4-12-16 3-18 12-13 21-15 11-12 4-2-6ZM4-12 16 3 18 12 14 5 2-6Z"/>
+    <path fill="#a44539" d="M-13 21 0 23 13 21 0 26ZM11 5 16 3 12 9ZM-12 11-18 12-12 14Z"/>
+    <path fill="#81382e" d="M-7-18H7V-7H-7Z"/>
+    <path fill="#ffdc9d" d="M-8-18 7-20 8-16-7-14ZM-8-12 7-14 8-10-7-8Z"/>
+  </g>
+</svg>

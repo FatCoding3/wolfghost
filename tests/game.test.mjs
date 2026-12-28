@@ -13,7 +13,7 @@ test('16 distinct seats and private roles',()=>{
   const v=g.view(i,seats,true)
   assert.equal(v.role,g.roles[i])
   assert.equal(v.pack.length,g.wolf(i)?3:0)
-  assert.equal(v.targets.length,g.wolf(i)?13:g.roles[i]==='Seer'?15:0)
+  assert.equal(v.targets.length,g.wolf(i)?16:g.roles[i]==='Seer'?15:0)
   assert.ok(!('roles' in v))
  }
 })
@@ -33,7 +33,7 @@ test('full night, five-minute discussion, nominations and one full ballot per no
   assert.equal(g.channel(wolf),'Pack')
   assert.equal(g.channel(seer),'Silent')
   for(const i of seats.filter(i=>g.wolf(i))){
-    assert.ok(!g.choose(i,wolf,token))
+    assert.ok(g.point(i,wolf,token))
     assert.ok(g.choose(i,c,token))
   }
   assert.ok(g.choose(seer,wolf,token))
@@ -77,7 +77,7 @@ test('full night, five-minute discussion, nominations and one full ballot per no
 function playHunts(g,humans){
   for(let i=0;i<220&&!finished(g.phase);i++){
     if(g.phase==='Night')for(const id of humans){
-      if(g.wolf(id)&&g.eligible(id))g.choose(id,g.targets(id)[0],g.token)
+      if(g.wolf(id)&&g.eligible(id))g.choose(id,g.targets(id).find(j=>!g.wolf(j)),g.token)
     }
     g.tick(humans,Infinity)
   }
@@ -151,7 +151,7 @@ test('arrows move one seat in either direction and skip invalid targets',()=>{
   const wolf=game.living.find(i=>game.wolf(i))
   game.phase='Night'
   const night=game.view(wolf,seats,true)
-  assert.deepEqual(seats.filter(i=>selectable(night,i)),night.targets)
+  assert.deepEqual(seats.filter(i=>selectable(night,i)),night.targets.filter(i=>i!==wolf))
 })
 test('taps accelerate the same gesture without restarting the swing',()=>{
   const motion=new Motion()
@@ -243,7 +243,7 @@ test('5–16 players get one card each, no unrequested bots or inactive targets'
     assert.equal(g.deck.Werewolf,n<8?1:n<12?2:3)
     for(const role of Object.keys(g.deck))
       assert.equal(ids.filter(i=>g.roles[i]===role).length,g.deck[role])
-    assert.ok(g.targets(0).every(id=>ids.includes(id)&&id!==0))
+    assert.ok(g.targets(0).every(id=>ids.includes(id)&&(id!==0||g.wolf(0))))
     playHunts(g,ids)
     assert.ok(finished(g.phase))
   }
@@ -312,7 +312,7 @@ test('a hidden wolf hunts with the pack but appears as a villager when inspected
   const g=specialGame(),wolf=g.roles.indexOf('Wolf Mage'),seer=g.roles.indexOf('Seer')
   g.enter('Night','',35)
   assert.equal(g.channel(wolf),'Pack')
-  assert.ok(!g.targets(wolf).some(i=>g.wolf(i)))
+  assert.deepEqual(g.targets(wolf),g.living)
   assert.ok(g.choose(seer,wolf,g.token))
   assert.ok(g.choose(wolf,g.roles.indexOf('Mayor'),g.token))
   g.tick(g.roster,Infinity)
@@ -389,7 +389,7 @@ test('Cupid picks two distinct players privately, then lovers, pack and Medium u
   const [a,b,c]=g.living.filter(i=>g.roles[i]==='Villager')
   const view=i=>g.view(i,g.roster,true)
   assert.equal(g.nightStep,'Pairing')
-  assert.ok(!g.choose(cupid,cupid,g.token))
+  assert.ok(g.targets(cupid).includes(cupid))
   assert.ok(!g.choose(b,c,g.token))
   assert.ok(g.choose(cupid,a,g.token))
   assert.ok(!g.choose(cupid,a,g.token))
@@ -423,7 +423,7 @@ test('Cupid picks two distinct players privately, then lovers, pack and Medium u
   assert.equal(g.day,2)
 })
 test('Cupid timeout completes a partial pair and duplicate Cupid is invalid',()=>{
-  const g=cupidGame(),id=g.roles.indexOf('Cupid'),first=g.targets(id)[0]
+  const g=cupidGame(),id=g.roles.indexOf('Cupid'),first=g.targets(id).find(i=>i!==id)
   assert.ok(g.choose(id,first,g.token))
   expire(g,30)
   assert.equal(g.lovers[0],first)
@@ -509,7 +509,7 @@ test('night motion is private to active groups, with no shared silent group',()=
     const view=g.view(id,g.roster,true)
     assert.deepEqual(view.visibleMotion.toSorted(),expected.toSorted())
     const data=roomPacket(g,id,g.roster,yaw,pitch,new Uint8Array(seats.length).fill(190))
-    const frame=readMotion(data,g.token,seats.length*3)
+    const frame=readMotion(data,g.token,seats.length*3,{})
     for(const i of g.roster){
       const bytes=frame.slice(3*i,3*i+3)
       if(expected.includes(i))assert.ok(bytes[0]&&bytes[1])
@@ -525,9 +525,9 @@ test('night motion is private to active groups, with no shared silent group',()=
   verify(b,[a,b])
   verify(cupid,[cupid])
   const old=posePacket(g.token,.75,-.1)
-  assert.equal(readMotion(old,g.token,2).length,2)
+  assert.equal(readMotion(old,g.token,2,{}).length,2)
   expire(g,30)
-  assert.equal(readMotion(old,g.token,2),undefined)
+  assert.equal(readMotion(old,g.token,2,{}),undefined)
   g.alive[ghost]=false
   verify(a,[a])
   verify(seer,[seer])
@@ -596,7 +596,7 @@ test('ghosts hear the village one way by day and only their group at night',()=>
     const levels=new Uint8Array(seats.length)
     levels[speaker]=157
     const packet=roomPacket(g,listener,g.roster,pose,pose,levels)
-    return readMotion(packet,g.token,seats.length*3)[speaker*3+2]===157
+    return readMotion(packet,g.token,seats.length*3,{})[speaker*3+2]===157
   }
   const cupid=g.roles.indexOf('Cupid')
   g.choose(cupid,c,g.token)
@@ -689,8 +689,9 @@ test('a nominee can cast the deciding vote on their own ballot',()=>{
     g.configure(seats.slice(0,5),auto)
     startPlaying(g)
     g.enter('Nomination','',30)
-    assert.ok(!g.choose(0,0,g.token))
-    assert.ok(g.choose(1,0,g.token))
+    assert.ok(g.point(0,0,g.token))
+    assert.ok(g.choose(0,0,g.token))
+    assert.equal(g.choose(0,1,g.token),false)
     expire(g,30)
     assert.ok(g.choose(1,0,g.token))
     assert.ok(g.choose(2,0,g.token))
@@ -748,7 +749,7 @@ test('night previews and confirmed skills point only within the current group, d
   assert.ok(!g.point(wolf,a,g.token))
   assert.ok(g.point(wolf,b,g.token))
   assert.equal(g.view(a,seats,true).actions[wolf],b)
-  assert.ok(!g.point(wolf,wolf,g.token))
+  assert.ok(g.point(wolf,wolf,g.token))
   assert.ok(!g.point(wolf,1.2,g.token))
   assert.ok(g.point(wolf,-1,g.token))
   assert.deepEqual(g.view(mate,seats,true).actions,{})
@@ -971,7 +972,7 @@ test('a Witch can self-rescue and poison in the same turn, each exactly once',()
   const {g,w,wolf,j}=witchGame()
   assert.ok(g.decideHeal(w,true,g.token))
   assert.ok(g.choose(wolf,w,g.token))
-  assert.ok(!g.targets(w).includes(w))
+  assert.ok(g.targets(w).includes(w))
   assert.ok(g.choose(w,j,g.token))
   assert.equal(g.view(wolf,g.roster,true).actions[w],undefined)
   expire(g,60)
@@ -1109,11 +1110,25 @@ function killerGame(extra={}){
   const by=role=>g.living.filter(i=>g.roles[i]===role)
   return {g,alpha:by('Alpha Wolf')[0],killer:by('Serial Killer')[0],witch:by('Witch')[0],villagers:by('Villager')}
 }
+test('wolves can bite a packmate, with the Alpha vote counting twice',()=>{
+  const {g,alpha,witch}=killerGame({'Wolf Mage':1,Villager:2})
+  const mage=g.roles.indexOf('Wolf Mage')
+  for(const [actor,target] of [[alpha,mage],[mage,alpha]]){
+    assert.ok(selectable(g.view(actor,g.roster,true),target))
+    assert.ok(g.point(actor,target,g.token))
+    assert.equal(g.view(target,g.roster,true).actions[actor],target)
+    assert.equal(g.view(witch,g.roster,true).actions[actor],undefined)
+    assert.ok(g.choose(actor,target,g.token))
+  }
+  g.tick(g.roster,Infinity)
+  assert.equal(g.alive[mage],false)
+  assert.equal(g.alive[alpha],true)
+})
 test('Alpha Wolf has two hunt votes but just one exile vote',()=>{
   const {g,alpha,killer,witch,villagers:[v]}=killerGame({Werewolf:1,Villager:2})
   const wolf=g.roles.indexOf('Werewolf')
   assert.equal(g.channel(alpha),'Pack')
-  assert.equal(g.targets(alpha).includes(wolf),false)
+  assert.equal(g.targets(alpha).includes(wolf),true)
   assert.equal(g.view(wolf,g.roster,true).pack.includes(alpha),true)
   assert.ok(g.choose(alpha,v,g.token))
   assert.ok(g.choose(wolf,witch,g.token))
@@ -1130,7 +1145,7 @@ test('Alpha Wolf has two hunt votes but just one exile vote',()=>{
   assert.equal(g.alive[killer],true)
   assert.equal(g.phase,'Night')
 })
-test('a bite against the Serial Killer does not consume the healing potion',()=>{
+test('an immune bite leaves the healing potion available for a knife attack',()=>{
   const {g,alpha,killer,witch,villagers:[v]}=killerGame()
   assert.equal(g.channel(killer),'Silent')
   assert.deepEqual(g.view(killer,g.roster,true).pack,[])
@@ -1142,10 +1157,10 @@ test('a bite against the Serial Killer does not consume the healing potion',()=>
   assert.equal(g.view(alpha,g.roster,true).actions[killer],undefined)
   g.tick(g.roster,Infinity)
   assert.equal(g.alive[killer],true)
-  assert.equal(g.alive[v],false)
+  assert.equal(g.alive[v],true)
   g.tick(g.roster,Infinity)
   g.tick(g.roster,Infinity)
-  assert.ok(g.view(witch,g.roster,true).potions.askHeal)
+  assert.equal(g.view(witch,g.roster,true).potions.askHeal,false)
 })
 test('a living Serial Killer prevents wolf parity and village wins until the last kill',()=>{
   const {g,killer,alpha}=killerGame()
@@ -1337,6 +1352,7 @@ test('holy water recognizes every wolf, including a Wolf Mage, but cannot be use
     assert.equal(g.view(w,g.roster,true).dayTargets.length>0,false)
     assert.equal(g.throwWater(p,w,night),false)
     assert.equal(g.throwWater(other,w,g.token),false)
+    assert.equal(g.view(p,g.roster,true).dayTargets.includes(p),false)
     assert.equal(g.throwWater(p,p,g.token),false)
     assert.equal(g.throwWater(p,15,g.token),false)
     assert.ok(g.throwWater(p,w,g.token))
@@ -1414,4 +1430,58 @@ test('room codes have six unambiguous characters and accept lowercase input',()=
   }
   for(const invalid of ['','ABCDE','ABCD234','ABCD01','ABCDIO','AB CDE','ABC-23'])
     assert.equal(normalizeCode(invalid),'')
+})
+
+test('self-protection blocks a bite and cannot be repeated on consecutive nights',()=>{
+  const g=specialGame(),id=g.roles.indexOf('Guardian'),wolf=g.roles.indexOf('Werewolf')
+  assert.ok(g.point(id,id,g.token))
+  assert.equal(g.view(id,g.roster,true).actions[id],id)
+  assert.ok(g.choose(id,id,g.token))
+  assert.ok(g.choose(wolf,id,g.token))
+  g.tick(g.roster,Infinity)
+  assert.ok(g.alive[id])
+  nextNight(g)
+  assert.equal(g.point(id,id,g.token),false)
+  assert.equal(g.choose(id,id,g.token),false)
+})
+
+test('Cupid can join the pair once and self-targeting resolves at dawn',()=>{
+  const g=cupidGame(),id=g.roles.indexOf('Cupid'),partner=g.roles.indexOf('Guardian')
+  assert.ok(g.choose(id,id,g.token))
+  assert.equal(g.choose(id,id,g.token),false)
+  assert.ok(g.choose(id,partner,g.token))
+  g.tick(g.roster,Infinity)
+  assert.equal(g.view(id,g.roster,true).partner.id,partner)
+  const {g:night,e,m,w}=newRoles()
+  for(const actor of [e,m])assert.ok(night.choose(actor,actor,night.token))
+  night.tick(night.roster,Infinity)
+  assert.ok(night.view(e,night.roster,true).silenced)
+  nextNight(night)
+  assert.ok(night.choose(w,w,night.token))
+  night.tick(night.roster,Infinity)
+  assert.equal(night.alive[w],false)
+  assert.ok(night.view(m,night.roster,true).recruited)
+  const witch=witchGame()
+  assert.ok(witch.g.choose(witch.w,witch.w,witch.g.token))
+  witch.g.tick(witch.g.roster,Infinity)
+  assert.equal(witch.g.alive[witch.w],false)
+})
+
+test('restricted roles can nominate themselves but cannot use their skills on themselves',()=>{
+  for(const g of [specialGame(),detentionGame().g,priestGame().g]){
+    for(const i of g.living){
+      const allowed=['Werewolf','Wolf Mage','Alpha Wolf','Guardian','Witch'].includes(g.roles[i])
+      assert.equal(g.point(i,i,g.token),allowed,g.roles[i])
+      assert.equal(g.choose(i,i,g.token),allowed,g.roles[i])
+    }
+    g.enter('Nomination','',30)
+    for(const i of g.living){
+      assert.equal(g.view(i,g.roster,true).dayTargets.includes(i),false)
+      assert.equal(g.scheduleDetention(i,i,g.token),false)
+      assert.equal(g.throwWater(i,i,g.token),false)
+      assert.ok(g.choose(i,i,g.token))
+    }
+    g.tick(g.roster,Infinity)
+    assert.deepEqual(g.view(0,g.roster,true).nominees,g.living)
+  }
 })

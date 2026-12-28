@@ -72,6 +72,7 @@ export function soundscape(ctx:AudioContext,prefs:Volumes){
   else ctx.addEventListener('statechange',playBar,{once:true})
   const timer=window.setInterval(playBar,4800)
   function transition(phase:Phase){
+    if(phase==='Hunter shot')return
     night=phase==='Night'
     const tones=night?[294,196,147]:phase==='Wolves win'?[220,174,110]:phase==='Village wins'?[294,370,440,587]:[294,440]
     tones.forEach((hz,i)=>note(effects,hz,i*.16,1.3,.14))

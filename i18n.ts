@@ -3,6 +3,24 @@ import {roles} from './deck.ts'
 export type Language='en'|'vi'
 
 const vi={
+  'History':'Lịch sử','Event history':'Lịch sử thông báo',
+  'No events yet.':'Chưa có thông báo nào trong ván này.','Only you':'Chỉ mình bạn',
+  'Day report':'Kết quả cuối ngày','Day {name}':'Ngày {name}',
+  'Detained':'Bị giam','{name} was detained overnight.':'{name} đã bị giam đêm qua.',
+  'Hanged':'Bị treo cổ','The village voted to hang {name}.':'Dân làng đã bỏ phiếu treo cổ {name}.',
+  'Night report':'Chuyện đêm qua','Next':'Tiếp theo',
+  'Survived the bite':'Thoát chết','{name} survived a wolf bite.':'{name} bị sói cắn nhưng đã thoát chết.',
+  'Survived poisoning':'Thoát chết do độc','{name} survived the poison.':'{name} bị đầu độc nhưng đã thoát chết.',
+  'Escaped the Serial Killer':'Thoát khỏi Kẻ giết người','{name} survived the Serial Killer’s attack.':'{name} bị Kẻ giết người tấn công nhưng đã sống sót.',
+  'One potion saves one player. Priority is wolf bite, then knife attack, then poison.':'Một bình cứu được một người. Ưu tiên người bị sói cắn, rồi đến người bị Kẻ giết người tấn công, cuối cùng là người bị đầu độc.',
+  'Fatal bite':'Sói cắn','{name} was killed by the wolves.':'{name} đã chết vì bị sói cắn.',
+  'Poison':'Trúng độc','{name} died from the Witch’s poison.':'{name} đã chết vì thuốc độc của Phù thủy.',
+  'Knife attack':'Bị sát hại','{name} was killed by the Serial Killer.':'{name} đã bị Kẻ giết người sát hại.',
+  'Execution':'Xử tử','{name} was executed in detention.':'{name} đã bị xử tử trong lúc bị giam.',
+  'Heartbreak':'Chết theo người yêu','Hunter’s shot':'Phát súng của Thợ săn',
+  '{name} was shot by a Hunter.':'{name} đã bị Thợ săn bắn chết.',
+  'Revival':'Hồi sinh','Silenced':'Bị cấm nói','{name} cannot speak or send messages today.':'Hôm nay, {name} không thể nói hoặc nhắn tin.',
+  'Quiet night':'Đêm yên bình',
   'Reveal':'Lật bài','Your role':'Vai trò của bạn','Ready':'Sẵn sàng',
   'Waiting for players':'Chờ người chơi khác','Back to game':'Trở lại ván',
   'Ready players':'Đã sẵn sàng',
@@ -18,11 +36,11 @@ const vi={
   'Deck':'Bộ bài','Choose cards':'Chọn bài','All cards':'Tất cả thẻ',
   'Clear deck':'Xóa hết thẻ','In deck':'Đã chọn','Wolf team':'Phe sói','Village team':'Phe dân',
   'Cupid':'Thần tình yêu','Medium':'Thầy đồng',
-  'On the first night, pair two other players.':'Đêm đầu, chọn hai người khác để ghép đôi.',
-  'Talk to ghosts during the shared night turn. Once per game, choose a ghost to revive at dawn.':'Trò chuyện với hồn ma trong lượt đêm chung. Một lần mỗi ván, chọn một hồn ma để hồi sinh lúc trời sáng.',
-  'During discussion, nomination or voting, choose who to detain tonight. Two uses per game, never the same person on consecutive nights. Question them privately during the shared turn. They cannot act and only you can kill them.':'Khi thảo luận, đề cử hoặc bình chọn, chọn người để giam đêm tới. Giam tối đa hai lần mỗi ván, không giam cùng người hai đêm liên tiếp. Tra khảo riêng trong lượt đêm chung. Người bị giam mất kỹ năng và chỉ bạn có thể giết họ.',
+  'On the first night, pair two players, including yourself if you wish.':'Đêm đầu, chọn hai người để ghép đôi, có thể chọn cả mình.',
+  'Talk to ghosts during the shared night turn. Once per game, revive a ghost at dawn. You cannot revive yourself.':'Trò chuyện với hồn ma trong lượt đêm chung. Một lần mỗi ván, hồi sinh một hồn ma lúc trời sáng. Không thể tự hồi sinh.',
+  'During discussion, nomination or voting, choose tonight’s prisoner. You cannot detain yourself. Two uses per game, never the same person on consecutive nights. Question them privately during the shared turn. They cannot act and only you can kill them.':'Khi thảo luận, đề cử hoặc bình chọn, chọn người để giam đêm tới. Không thể tự giam mình. Giam tối đa hai lần mỗi ván, không giam cùng người hai đêm liên tiếp. Tra khảo riêng trong lượt đêm chung. Người bị giam mất kỹ năng và chỉ bạn có thể giết họ.',
   'Priest':'Mục sư','Holy water':'Nước thánh',
-  'Once per game during discussion, nomination or voting, throw holy water at another player. A wolf dies. Otherwise you die of shame.':'Một lần mỗi ván, khi thảo luận, đề cử hoặc bình chọn, ném nước thánh vào một người khác. Nếu trúng sói, sói chết. Nếu ném nhầm, bạn chết vì quá hổ thẹn.',
+  'Once per game during discussion, nomination or voting, throw holy water at a player. You cannot target yourself. A wolf dies. Otherwise you die of shame.':'Một lần mỗi ván, khi thảo luận, đề cử hoặc bình chọn, ném nước thánh vào một người. Không thể dùng lên bản thân. Nếu trúng sói, sói chết. Nếu ném nhầm, bạn chết vì quá hổ thẹn.',
   'Throw holy water at {name}?':'Ném nước thánh vào {name}?',
   'If they are not a wolf, you die.':'Nếu người này không phải sói, bạn sẽ chết.',
   '{name} was a wolf and died from holy water.':'{name} là sói và đã chết vì nước thánh.',
@@ -34,31 +52,35 @@ const vi={
   '{name} returned to life.':'{name} đã hồi sinh.',
   'Only one Cupid can pair the lovers.':'Chỉ được chọn một Thần tình yêu.',
   'Kill {name}':'Giết {name}','Serial Killer wins':'Kẻ giết người thắng','Draw':'Hòa',
+  'You were shot by another Hunter.':'Bạn đã bị Thợ săn khác bắn chết.',
+  'Your final shot':'Phát súng cuối của bạn',
+  'Choose a living player to shoot or skip your turn.':'Chọn một người còn sống để bắn hoặc bỏ qua lượt.',
+  'Wait for your turn to take your final shot.':'Hãy chờ đến lượt bạn bắn phát súng cuối.',
   'Hunter shot':'Phát súng cuối','Missionary wins':'Người truyền giáo thắng',
   'Shoot {name}':'Bắn {name}','Silence {name}':'Cấm nói {name}','Recruit {name}':'Kết nạp {name}',
   'Silenced today':'Hôm nay bạn không thể nói hoặc nhắn tin.',
   'Recruited':'Đã kết nạp','You have joined a cult.':'Bạn đã gia nhập giáo phái.',
   '{name} was shot.':'{name} đã bị bắn.',
   'Hunter':'Thợ săn',
-  'When you die, choose one living player to shoot before the result is decided.':'Khi chết, bạn được chọn bắn một người còn sống trước khi xét thắng thua.',
+  'If you die at night or are hanged by day, you may shoot a survivor before the results are announced. No shot if you die in detention.':'Nếu chết ban đêm hoặc bị treo cổ ban ngày, bạn được bắn một người còn sống trước khi công bố kết quả. Không được bắn nếu chết trong lúc bị giam.',
   'Enchanter':'Người phù phép',
-  'Silence another player for the next day, blocking voice and text chat.':'Mỗi đêm chọn một người khác để cấm nói và nhắn tin suốt ngày hôm sau.',
+  'Silence yourself or another player for the next day, blocking voice and text chat.':'Mỗi đêm chọn chính mình hoặc người khác để cấm nói và nhắn tin suốt ngày hôm sau.',
   'Missionary':'Người truyền giáo',
-  'Recruit one player each night. Win alone if you survive and all other survivors have joined. Members keep their roles and win conditions.':'Mỗi đêm kết nạp một người. Bạn thắng một mình nếu còn sống và mọi người sống khác đều đã gia nhập. Thành viên giữ nguyên vai trò và điều kiện thắng.',
+  'Recruit yourself or another player each night. Win alone if you survive and all other survivors have joined. Members keep their roles and win conditions.':'Mỗi đêm có thể kết nạp chính mình hoặc người khác. Bạn thắng một mình nếu còn sống và mọi người sống khác đều đã gia nhập. Thành viên giữ nguyên vai trò và điều kiện thắng.',
   'Alpha Wolf':'Sói Alpha',
-  'Your vote for the pack’s victim counts twice. Daytime votes count once.':'Phiếu chọn con mồi của bạn được tính gấp đôi. Ban ngày, bạn vẫn có một phiếu.',
+  'Vote to bite any living player, including yourself or another wolf. Your vote counts twice. Daytime votes count once.':'Bạn có thể chọn bất kỳ người còn sống nào, kể cả mình hoặc sói khác làm con mồi. Phiếu của bạn tính gấp đôi. Ban ngày, bạn vẫn có một phiếu.',
   'Serial Killer':'Kẻ giết người',
-  'Kill one other player each night. Wolf bites cannot kill you. Win alone as the last survivor.':'Mỗi đêm giết một người khác. Bạn miễn nhiễm với sói cắn và thắng một mình khi là người sống cuối cùng.',
+  'Kill one player each night. You cannot target yourself. Wolf bites cannot kill you. Win alone as the last survivor.':'Mỗi đêm giết một người. Không thể tự chọn mình. Bạn miễn nhiễm với sói cắn và thắng một mình khi là người sống cuối cùng.',
   'Wolf Mage':'Sói pháp sư','Guardian':'Bảo vệ','Witch':'Phù thủy','Mayor':'Trưởng làng',
   'Jester':'Chán đời','Independent':'Phe độc lập','Protect {name}':'Bảo vệ {name}',
-  'Choose a victim with the pack each night.':'Cùng bầy sói chọn một người để cắn mỗi đêm.',
-  'Hunt with the pack. The Seer sees you as a Villager.':'Cùng bầy sói đi săn. Khi bị soi, bạn hiện là Dân làng.',
-  'Find wolves through discussion and voting.':'Thảo luận và bỏ phiếu để tìm và loại sói.',
-  'Inspect one other player each night. Wolf Mages appear as Villagers.':'Mỗi đêm soi một người khác. Sói pháp sư hiện là Dân làng.',
-  'Protect another player at night. Choose a different player the next night.':'Bảo vệ một người khác khỏi sói. Không được bảo vệ cùng một người hai đêm liên tiếp.',
-  'Your exile vote counts twice.':'Phiếu đuổi của bạn được tính gấp đôi.',
-  'Choose whether to heal at the start of the shared night turn. It is spent only if it saves someone. Poison another player, even on the same night. One of each per game.':'Đầu lượt đêm chung, chọn có dùng bình cứu hay không. Chỉ mất bình nếu cứu được người. Có thể đầu độc một người khác cùng đêm. Mỗi loại có một bình.',
-  'Win alone if the village votes you out on any day. Other deaths do not count.':'Thắng một mình nếu bị bỏ phiếu đuổi vào bất kỳ ngày nào. Chết vì lý do khác không tính.',
+  'Each night, vote to bite any living player, including yourself or another wolf.':'Mỗi đêm, bạn có thể bỏ phiếu cắn bất kỳ người còn sống nào, kể cả mình hoặc sói khác.',
+  'Vote to bite any living player, including yourself or another wolf. The Seer sees you as a Villager.':'Bạn có thể bỏ phiếu cắn bất kỳ người còn sống nào, kể cả mình hoặc sói khác. Khi bị soi, bạn hiện là Dân làng.',
+  'Find wolves through discussion and voting. You may nominate yourself.':'Thảo luận và bỏ phiếu để tìm và loại sói. Bạn có thể tự đề cử.',
+  'Inspect one player each night. You cannot inspect yourself. Wolf Mages appear as Villagers.':'Mỗi đêm soi một người. Không thể tự soi. Sói pháp sư hiện là Dân làng.',
+  'Protect yourself or another player from wolf bites, poison and the Serial Killer. Choose a different player the next night.':'Bảo vệ mình hoặc người khác khỏi sói cắn, thuốc độc và đòn của Kẻ giết người. Không được bảo vệ cùng một người hai đêm liên tiếp.',
+  'You may nominate yourself. Your exile vote counts twice.':'Bạn có thể tự đề cử. Phiếu đuổi của bạn được tính gấp đôi.',
+  'Choose whether to heal at the start of the shared night turn. One potion saves one player from bites, knife attacks or poison, in that order of priority. It is spent only on a rescue. Poison yourself or another player, even on the same night. One of each per game.':'Đầu đêm, chọn có dùng bình cứu hay không. Bình cứu một người khỏi sói cắn, đòn của Kẻ giết người hoặc thuốc độc, theo thứ tự ưu tiên đó. Chỉ mất bình khi cứu được người. Có thể đầu độc chính mình hoặc người khác cùng đêm. Mỗi loại có một bình.',
+  'Win alone if the village votes you out on any day. You may nominate yourself. Other deaths do not count.':'Thắng một mình nếu bị bỏ phiếu đuổi vào bất kỳ ngày nào. Bạn có thể tự đề cử. Chết vì lý do khác không tính.',
   'Jester wins':'Chán đời thắng',
   'Poison {name}':'Đầu độc {name}',
   'Poisoned · {name}':'Đã chọn đầu độc · {name}',
@@ -85,11 +107,11 @@ const vi={
   'Share the code privately. Anyone with it can join. In Game settings, choose cards, add bots and set timers. Start with 5–16 players.':'Chỉ chia sẻ mã riêng tư. Ai có mã đều có thể vào. Trong Cài đặt ván, bạn có thể chọn bài, thêm bot và chỉnh thời gian. Bắt đầu khi có 5–16 người.',
   'Enter the six-character code to join or wait for a seat.':'Nhập mã phòng 6 ký tự để vào hoặc chờ có chỗ.',
   'Check the deck to see which roles are in play. Read your card and select Ready. The first night starts when everyone is ready. Select the card at the bottom left to review it.':'Mở Bộ bài để xem các vai trong ván. Đọc lá bài của bạn rồi nhấn Sẵn sàng. Đêm đầu tiên bắt đầu khi tất cả đã sẵn sàng. Nhấn lá bài ở góc dưới bên trái để xem lại.',
-  'On the first night, Cupid pairs two others. Missing choices are random.':'Đêm đầu, Thần tình yêu chọn hai người khác. Hết giờ, trò chơi chọn ngẫu nhiên người còn thiếu.',
+  'On the first night, Cupid pairs two players. Missing choices are random.':'Đêm đầu, Thần tình yêu chọn hai người. Hết giờ, trò chơi chọn ngẫu nhiên người còn thiếu.',
   'Lovers know each other’s roles, keep their teams and die together. They talk privately each night while alive.':'Cặp đôi biết vai trò của nhau, giữ nguyên phe và chết cùng nhau. Khi cả hai còn sống, họ trò chuyện riêng mỗi đêm.',
   'Wolves hunt, Seers inspect and Guardians protect at the same time. Tied hunts are decided at random.':'Sói chọn con mồi, Tiên tri soi và Bảo vệ cứu người cùng lúc. Khi sói hòa phiếu, trò chơi chọn ngẫu nhiên trong các mục tiêu dẫn đầu.',
   'Only your group sees you move. Ghosts talk to each other and to Mediums during the shared turn.':'Chỉ người cùng nhóm thấy bạn cử động. Hồn ma nói chuyện với nhau và với Thầy đồng trong lượt chung.',
-  'Survivors discuss, then each may nominate another living player. Ghosts can listen.':'Người sống thảo luận rồi mỗi người có thể đề cử một người khác còn sống. Hồn ma có thể nghe.',
+  'Survivors discuss, then each may nominate any survivor, including themselves. Ghosts can listen.':'Người sống thảo luận rồi mỗi người có thể đề cử bất kỳ người còn sống nào, kể cả mình. Hồn ma có thể nghe.',
   'Each nominee gets a separate ballot. All living players, including the nominee, vote to exile or spare them. The Mayor’s exile vote counts twice.':'Mỗi người được đề cử có một lượt bình chọn riêng. Tất cả người sống, kể cả người được đề cử, đều được bỏ phiếu đuổi hoặc giữ lại. Phiếu đuổi của Trưởng làng tính gấp đôi.',
   'Only the sole leader with more exile votes than half the living player count is exiled. A tie spares everyone.':'Chỉ người có nhiều phiếu đuổi nhất và vượt quá nửa số người sống mới bị đuổi. Nếu hòa ở vị trí đầu, không ai bị đuổi.',
   'Look around':'Nhìn quanh','Move the mouse or swipe. With the cursor visible, drag with the left mouse button.':'Di chuột hoặc vuốt. Khi con trỏ hiện, giữ chuột trái và kéo.',
@@ -98,7 +120,7 @@ const vi={
   'Release cursor':'Hiện con trỏ','Previous / next player':'Chuyển người chơi','Nod / shake head':'Gật / lắc đầu',
   'Confirm':'Đồng ý','Cancel':'Hủy','Exile {name}?':'Đuổi {name}?',
   'Select or point':'Chọn hoặc chỉ tay',
-  'Left-click to point during discussion. Confirm nominations and night actions in the prompt. Vote in the ballot window.':'Nhấp chuột trái để chỉ tay khi thảo luận. Xác nhận đề cử và kỹ năng ban đêm trong cửa sổ hiện ra. Bỏ phiếu trong cửa sổ bình chọn.','Exile / spare':'Đuổi / giữ lại','Toggle or hold to speak':'Bật/tắt mic hoặc giữ để nói',
+  'Aim at the ground at your feet to target yourself. Left-click to point during discussion. Confirm nominations and night actions in the prompt. Vote in the ballot window.':'Nhắm xuống đất ngay dưới chân để chọn mình. Nhấp chuột trái để chỉ tay khi thảo luận. Xác nhận đề cử và kỹ năng ban đêm trong cửa sổ hiện ra. Bỏ phiếu trong cửa sổ bình chọn.','Exile / spare':'Đuổi / giữ lại','Toggle or hold to speak':'Bật/tắt mic hoặc giữ để nói',
   'Settings':'Cài đặt','How to play':'Cách chơi','Room':'Phòng','Menu':'Trình đơn',
   'Wolfghost needs WebGL 2. Enable hardware acceleration or try another browser.':'Wolfghost cần WebGL 2. Hãy bật tăng tốc phần cứng hoặc thử trình duyệt khác.',
   'Join game':'Vào phòng','Host game':'Tạo phòng','Practice with bots':'Chơi thử với bot',
@@ -126,7 +148,7 @@ const vi={
   'Werewolf':'Ma sói','Seer':'Tiên tri','Villager':'Dân làng','Ghost':'Hồn ma','Undealt':'Chưa chia vai',
   'Everyone':'Tất cả','Ghosts':'Hồn ma','Pack':'Bầy sói','Silent':'Im lặng','Village':'Dân làng',
   'Play again':'Chơi lại',
-  'Chosen':'Đã chọn',
+  'Chosen':'Đã chọn','Chosen · {name}':'Đã chọn · {name}',
   'The village is voting on you.':'Dân làng đang bình chọn về bạn.',
   'Exile':'Đuổi','Spare':'Giữ lại','Right click':'Chuột phải',
   'Aim at a player':'Nhắm vào người chơi',
@@ -218,16 +240,24 @@ for(const role of roles){
   notice('{name} was exiled · {role}',role)
   notice('{name} is {role}.',role)
 }
-export function announcement(lang:Language,line:string){
-  if(lang==='en'||!line)return line
-  if(Object.hasOwn(vi,line))return vi[line as TextKey]
+// Split the translated template, not the player's name, which may also occur in the prose.
+export function noticeParts(lang:Language,key:TextKey,name='',role?:TextKey){
+  const [before,after]=translate(lang,key,'{name}',role&&translate(lang,role)).split('{name}')
+  return {before,name:after===undefined?'':name,after:after??''}
+}
+export function announcementParts(lang:Language,line:string){
+  if(Object.hasOwn(vi,line))return noticeParts(lang,line as TextKey)
   for(const {key,prefix,suffix,role} of notices){
     if(line.startsWith(prefix)&&line.endsWith(suffix)){
       const name=line.slice(prefix.length,line.length-suffix.length)
-      if(name)return translate(lang,key,name,role&&vi[role])
+      if(name)return noticeParts(lang,key,name,role)
     }
   }
-  return line
+  return {before:line,name:'',after:''}
+}
+export function announcement(lang:Language,line:string){
+  const {before,name,after}=announcementParts(lang,line)
+  return before+name+after
 }
 export function chatLine(lang:Language,line:string){
   return line.replace(/^\[(Waiting room|Everyone|Ghosts|Pack|Village|Lovers|Interrogation)\] /,(_,channel:TextKey)=>'['+translate(lang,channel)+'] ')

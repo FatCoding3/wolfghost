@@ -39,7 +39,7 @@
       <section class="box night">
         <h3>{t('Night')}</h3>
         <h4>{t('Pairing')}</h4>
-        <p>{t('On the first night, Cupid pairs two others. Missing choices are random.')}</p>
+        <p>{t('On the first night, Cupid pairs two players. Missing choices are random.')}</p>
         <h4>{t('Lovers')}</h4>
         <p>{t('Lovers know each other’s roles, keep their teams and die together. They talk privately each night while alive.')}</p>
         <h4>{t('Shared night turn')}</h4>
@@ -61,7 +61,7 @@
       <section class="box day">
         <h3>{t('Daytime')}</h3>
         <h4>{t('Discussion')} · {t('Nomination')}</h4>
-        <p>{t('Survivors discuss, then each may nominate another living player. Ghosts can listen.')}</p>
+        <p>{t('Survivors discuss, then each may nominate any survivor, including themselves. Ghosts can listen.')}</p>
         <h4>{t('Voting per nominee')}</h4>
         <p>{t('Each nominee gets a separate ballot. All living players, including the nominee, vote to exile or spare them. The Mayor’s exile vote counts twice.')}</p>
         <p><kbd>Y</kbd> {t('Exile')}　<kbd>N</kbd> {t('Spare')}</p>
@@ -82,7 +82,7 @@
     <div class="grid">
       <section class="box full">
         <h3>{t('Look around')}</h3>
-        <p>{t('Left-click to point during discussion. Confirm nominations and night actions in the prompt. Vote in the ballot window.')}</p>
+        <p>{t('Aim at the ground at your feet to target yourself. Left-click to point during discussion. Confirm nominations and night actions in the prompt. Vote in the ballot window.')}</p>
         <p>{t('Move the mouse or swipe. With the cursor visible, drag with the left mouse button.')} {t('The closest eligible player to the cursor or crosshair is selected. Scroll to adjust external views.')}</p>
       </section>
       {#each [shortcuts.slice(0,7),shortcuts.slice(7)] as group}

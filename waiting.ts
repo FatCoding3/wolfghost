@@ -14,7 +14,7 @@ export function waitingSeat(id:number,profile?:Profile):WaitingSeat{
 // Keep the spectator roster separate from role and action data. Never send a player's View.
 export function waitingTable(game:Match){
   return {
-    lobby:game.phase==='Lobby',night:game.phase==='Night',
+    lobby:game.phase==='Lobby',night:game.isNight,
     table:game.roster.map(i=>({id:i,bot:game.bots.includes(i),name:game.names[i],animal:game.looks[i].animal,color:game.looks[i].color}))
   }
 }

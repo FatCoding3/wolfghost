@@ -15,7 +15,7 @@
         {/each}
       </select>
       {#if ui.follow>=0}
-        <button id="flip" aria-label={t(ui.front?'Rear view':'Front view')} aria-keyshortcuts="C" title={t('Switch view')+' (C)'} onclick={()=>ui.front=!ui.front}>
+        <button id="flip" aria-label={t(ui.front?'Rear view':'Front view')} aria-keyshortcuts="C" onclick={()=>ui.front=!ui.front}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-2-3m0 6v-6h6"/></svg>
           <span>{t(ui.front?'Rear view':'Front view')}</span>
         </button>
@@ -23,7 +23,7 @@
     </div>
     <div>
       <button id="switch-circle" class={{gold:!watch.queued}} onclick={changeCircle}>{t(watch.queued?'Cancel queue':watch.lobby?'Join the table':'Join next match')}</button>
-      <button id="leave" class="danger" aria-label={t('Leave room')} title={t('Leave room')} onclick={()=>location.reload()}>
+      <button id="leave" class="danger" aria-label={t('Leave room')} onclick={()=>location.reload()}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/></svg>
       </button>
     </div>
@@ -33,7 +33,7 @@
       <b>{self?.name}</b>
       <span role="status">{t(watch.lobby?'Shared chat':'Waiting room only')}</span>
     </div>
-    <Comms {toggleChat}/>
+    <div class="tools"><Comms {toggleChat}/></div>
   </footer>
 </div>
 <style>

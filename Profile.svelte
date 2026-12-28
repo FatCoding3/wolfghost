@@ -40,7 +40,7 @@
       <div class="caption">{t('Avatar')}</div>
       <div class="animals">
         {#each animals as a,i}
-          <button type="button" title={t(a)} aria-label={t(a)} aria-pressed={animal===a} onclick={()=>animal=a}>
+          <button type="button" aria-label={t(a)} aria-pressed={animal===a} onclick={()=>animal=a}>
             <canvas bind:this={icons[i]} width="108" height="108"></canvas>
           </button>
         {/each}

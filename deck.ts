@@ -2,24 +2,24 @@ export const roles=['Werewolf','Wolf Mage','Villager','Seer','Guardian','Witch',
 export type Role=typeof roles[number]
 export type Deck=Record<Role,number>
 export const descriptions={
-  Werewolf:'Choose a victim with the pack each night.',
-  'Wolf Mage':'Hunt with the pack. The Seer sees you as a Villager.',
-  Villager:'Find wolves through discussion and voting.',
-  Seer:'Inspect one other player each night. Wolf Mages appear as Villagers.',
-  Guardian:'Protect another player at night. Choose a different player the next night.',
-  Witch:'Choose whether to heal at the start of the shared night turn. It is spent only if it saves someone. Poison another player, even on the same night. One of each per game.',
-  Hunter:'When you die, choose one living player to shoot before the result is decided.',
-  Enchanter:'Silence another player for the next day, blocking voice and text chat.',
-  Missionary:'Recruit one player each night. Win alone if you survive and all other survivors have joined. Members keep their roles and win conditions.',
-  'Alpha Wolf':'Your vote for the pack’s victim counts twice. Daytime votes count once.',
-  'Serial Killer':'Kill one other player each night. Wolf bites cannot kill you. Win alone as the last survivor.',
-  Mayor:'Your exile vote counts twice.',
-  Cupid:'On the first night, pair two other players.',
+  Werewolf:'Each night, vote to bite any living player, including yourself or another wolf.',
+  'Wolf Mage':'Vote to bite any living player, including yourself or another wolf. The Seer sees you as a Villager.',
+  Villager:'Find wolves through discussion and voting. You may nominate yourself.',
+  Seer:'Inspect one player each night. You cannot inspect yourself. Wolf Mages appear as Villagers.',
+  Guardian:'Protect yourself or another player from wolf bites, poison and the Serial Killer. Choose a different player the next night.',
+  Witch:'Choose whether to heal at the start of the shared night turn. One potion saves one player from bites, knife attacks or poison, in that order of priority. It is spent only on a rescue. Poison yourself or another player, even on the same night. One of each per game.',
+  Hunter:'If you die at night or are hanged by day, you may shoot a survivor before the results are announced. No shot if you die in detention.',
+  Enchanter:'Silence yourself or another player for the next day, blocking voice and text chat.',
+  Missionary:'Recruit yourself or another player each night. Win alone if you survive and all other survivors have joined. Members keep their roles and win conditions.',
+  'Alpha Wolf':'Vote to bite any living player, including yourself or another wolf. Your vote counts twice. Daytime votes count once.',
+  'Serial Killer':'Kill one player each night. You cannot target yourself. Wolf bites cannot kill you. Win alone as the last survivor.',
+  Mayor:'You may nominate yourself. Your exile vote counts twice.',
+  Cupid:'On the first night, pair two players, including yourself if you wish.',
 
-  Medium:'Talk to ghosts during the shared night turn. Once per game, choose a ghost to revive at dawn.',
-  Priest:'Once per game during discussion, nomination or voting, throw holy water at another player. A wolf dies. Otherwise you die of shame.',
-  Officer:'During discussion, nomination or voting, choose who to detain tonight. Two uses per game, never the same person on consecutive nights. Question them privately during the shared turn. They cannot act and only you can kill them.',
-  Jester:'Win alone if the village votes you out on any day. Other deaths do not count.'
+  Medium:'Talk to ghosts during the shared night turn. Once per game, revive a ghost at dawn. You cannot revive yourself.',
+  Priest:'Once per game during discussion, nomination or voting, throw holy water at a player. You cannot target yourself. A wolf dies. Otherwise you die of shame.',
+  Officer:'During discussion, nomination or voting, choose tonight’s prisoner. You cannot detain yourself. Two uses per game, never the same person on consecutive nights. Question them privately during the shared turn. They cannot act and only you can kill them.',
+  Jester:'Win alone if the village votes you out on any day. You may nominate yourself. Other deaths do not count.'
 } as const satisfies Record<Role,string>
 export function isWolf(role:Role){return role==='Werewolf'||role==='Wolf Mage'||role==='Alpha Wolf'}
 export function team(role:Role):'Wolf team'|'Independent'|'Village team'{

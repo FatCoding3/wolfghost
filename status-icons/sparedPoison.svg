@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="144" height="144">
+  <title>Thoát chết do độc</title>
+  <defs>
+    <linearGradient id="gem" x2="0" y2="1"><stop stop-color="#efcaff"/><stop offset="1" stop-color="#b371ff"/></linearGradient>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#ffe7b2"/><stop offset=".55" stop-color="#ad8053"/><stop offset="1" stop-color="#ffe7b2"/></linearGradient>
+    <radialGradient id="sky"><stop stop-color="#293f60"/><stop offset="1" stop-color="#0c172b"/></radialGradient>
+  </defs>
+  <g transform="translate(36 36)">
+    <circle r="35" fill="#091122"/>
+    <circle r="32" fill="url(#sky)" stroke="url(#rim)" stroke-width="2"/>
+    <path fill="#ffdc9d" d="M0-35 4-32 0-29-4-32ZM0 35 4 32 0 29-4 32ZM-35 0-32-4-29 0-32 4ZM35 0 32-4 29 0 32 4Z"/>
+    <path fill="#62ebcd" d="M0-26 25-17 23 1Q21 17 0 27Q-21 17-23 1L-25-17Z"/>
+    <path fill="#0d1c30" d="M0-21 20-14 18 1Q16 14 0 21Q-16 14-18 1L-20-14Z"/>
+    <g transform="translate(0 -1) scale(.63)">
+    <path fill="#ffdc9d" d="M-8-22H8V-16H-8Z"/><path fill="url(#gem)" d="M-12-16H12V-11H9V-6L20 5V16L13 22H-13L-20 16V5L-9-6V-11H-12Z"/><path fill="#101d31" d="M-5-11H5V-4L12 3-1 0-13 4-5-4Z"/><path fill="#101d31" d="M-10 9-6 5H6L10 9V14L5 15V19H-5V15L-10 14Z"/><path fill="#fff5cf" d="M-7 9-2 10-3 13H-6ZM7 9 2 10 3 13H6Z"/><path transform="translate(18 -13) scale(0.51)" fill="#fff5cf" d="M0-10 2-2 8 0 2 2 0 10-2 2-8 0-2-2Z"/>
+  </g>
+  </g>
+</svg>

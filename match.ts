@@ -1,3 +1,4 @@
+import {eventSeconds,type NightEvent} from './nightEvents.ts'
 import {sameName,validProfile,type Animal} from './profiles.ts'
 import {defaultDurations,emptyDeck,isWolf,deckError,plannedSize,ready,recommend,roles as cardTypes, type Role,type Setup} from './deck.ts'
 export const names = ['Rowan','Ash','Willow','Briar','Sage','Hazel','Flint','Ivy','Ember','Rune','Fern','Atlas','Luna','Pine','Vale','Echo']
@@ -44,6 +45,9 @@ export class Match {
   private spentPoison=new Set<number>()
   private absent=new Set<number>()
   private revived:number[]=[]
+  private nightEvents:NightEvent[]=[]
+  private dayEvents:NightEvent[]=[]
+  private readers=new Set<number>()
   private spentWater=new Set<number>()
   private waterResult?:{victim:number,wolf:boolean}
   private interrupted?:{phase:Phase,remaining:number,news:string,choices:Map<number,number>,skips:Set<number>,humans:number[]}
@@ -55,6 +59,7 @@ export class Match {
   private silenced=new Set<number>()
   private recruits=new Map<number,Set<number>>()
   private hunters:number[]=[]
+  private shotHunters=new Set<number>()
   private afterShots:'Discussion'|'Night'='Discussion'
   private winner=-1
   day=1
@@ -71,13 +76,19 @@ export class Match {
   news='Invite friends to the lobby.'
   deadline=0
   token=Date.now()
+  // A final shot has its own controls, but stays in the period of death.
+  // Holy water interrupts daytime even though it also resumes Discussion.
+  get isNight(){
+    return this.phase==='Night'||(this.phase==='Hunter shot'&&this.afterShots==='Discussion'&&!this.interrupted)
+  }
   get living(){return this.roster.filter(i=>this.alive[i])}
   wolf(i:number){return isWolf(this.roles[i])}
   channel(i:number):Channel{
     if(this.phase==='Reveal')return 'Silent'
     if(openRoom(this.phase))return 'Everyone'
     if(!this.alive[i])return 'Ghosts'
-    if(this.phase!=='Night')return 'Village'
+    if(!this.isNight)return 'Village'
+    if(this.phase==='Hunter shot')return 'Silent'
     if(this.nightStep==='Lovers'&&this.lovers.includes(i))return 'Lovers'
     if(this.nightStep!=='Hunt')return 'Silent'
     if(this.partner(i)!=null)return 'Interrogation'
@@ -96,7 +107,7 @@ export class Match {
     return this.sameChannel(listener,speaker)||(source==='Village'&&!this.alive[listener])
   }
   seesMotion(viewer:number,actor:number){
-    if(viewer===actor||this.phase!=='Night')return true
+    if(viewer===actor||!this.isNight)return true
     const group=this.channel(viewer)
     return group!=='Silent'&&this.sameChannel(viewer,actor)
   }
@@ -194,6 +205,7 @@ export class Match {
       return
     }
     this.skips.delete(id)
+    this.finishReport(id,this.token)
     this.absent.add(id)
     if(this.phase==='Reveal'){
       this.waitingForReady.delete(id)
@@ -294,6 +306,13 @@ export class Match {
     this.hunters.shift()
     if(target!=null){
       this.eliminate(target)
+      if(this.hunters.includes(target))this.shotHunters.add(target)
+      if(!this.interrupted){
+        const events=this.afterShots==='Night'?this.dayEvents:this.nightEvents
+        events.push({kind:'shot',target})
+        if(this.linkedDeath>=0&&!events.some(e=>e.kind==='heartbreak'&&e.target===this.linkedDeath))
+          events.push({kind:'heartbreak',target:this.linkedDeath})
+      }
       this.news=this.names[target]+' was shot.'
     }
     this.resolveDeaths(this.afterShots,this.news)
@@ -325,15 +344,32 @@ export class Match {
   }
   enter(p:Phase,news:string,seconds:number){
     this.skips.clear()
+    this.readers.clear()
+    if(p!=='Hunter shot')this.shotHunters.clear()
     this.healing.clear()
     if(!this.interrupted)this.waterResult=undefined
     if(p!=='Night'||this.nightStep!=='Hunt'){
       this.officers.clear()
       this.prisoners.clear()
     }
+    if(p==='Night')this.nightEvents=[]
     if(p==='Night'||p==='Nomination')this.revived=[]
     this.phase=p; this.news=news;this.choices.clear();this.pointing.clear();this.token++
     this.deadline=seconds?Date.now()+seconds*1000:0
+  }
+  // Reserve reading time when the host presents the report. The timeout
+  // keeps a backgrounded client from holding the table indefinitely.
+  beginReport(humans:number[]){
+    const events=this.phase==='Discussion'?this.nightEvents:this.phase==='Night'?this.dayEvents:[]
+    if(!events.length||this.readers.size)return
+    this.readers=new Set(humans.filter(id=>this.roster.includes(id)&&!this.bots.includes(id)))
+    if(this.readers.size)this.deadline+=events.length*eventSeconds*1000
+  }
+  finishReport(id:number,token:number){
+    if(token!==this.token||!this.readers.delete(id)||this.readers.size)return false
+    const duration=this.phase==='Night'?this.nightStep:'Discussion'
+    this.deadline=Math.min(this.deadline,Date.now()+this.setup.durations[duration]*1000)
+    return true
   }
   private witchTurn(id:number){
     return this.phase==='Night'&&this.nightStep==='Hunt'&&this.alive[id]&&!this.officers.has(id)&&this.roles[id]==='Witch'
@@ -401,12 +437,12 @@ export class Match {
       if(this.roles[i]==='Officer')return [this.prisoners.get(i)!]
     }
     return this.living.filter(j=>{
-      if(i===j)return false
       if(this.phase!=='Night')return true
+      if(i===j&&(this.roles[i]==='Seer'||this.roles[i]==='Serial Killer'))return false
       if(this.nightStep==='Pairing')return !this.lovers.includes(j)
       if(this.roles[i]==='Missionary')return !this.recruits.get(i)?.has(j)
       if(this.roles[i]==='Guardian')return j!==this.protectedLastNight.get(i)
-      return !this.wolf(i)||!this.wolf(j)
+      return true
     })
   }
   point(i:number,target:number,token:number){
@@ -414,7 +450,7 @@ export class Match {
     if(target===-1)return this.pointing.delete(i)
     if(this.phase!=='Discussion'&&
       (!(this.phase==='Night'||this.phase==='Nomination')||!this.targets(i).includes(target)))return false
-    if(!Number.isInteger(target)||i===target||(this.phase==='Discussion'&&!this.alive[target])||this.pointing.get(i)===target)return false
+    if(!Number.isInteger(target)||(this.phase==='Discussion'&&!this.alive[target])||this.pointing.get(i)===target)return false
     this.pointing.set(i,target)
     return true
   }
@@ -432,6 +468,9 @@ export class Match {
     return true
   }
   view(i:number,humans:number[],online:boolean){
+    const shooting=this.phase==='Hunter shot'
+    const myShot=shooting&&this.hunters[0]===i
+    const shotByHunter=shooting&&this.shotHunters.has(i)&&this.hunters.includes(i)
     const pairing=this.phase==='Night'&&this.nightStep==='Pairing'
     const couple=this.roles[i]==='Cupid'||(!pairing&&this.lovers.includes(i))?[...this.lovers]:[]
     const partnerId=couple.includes(i)?couple.find(id=>id!==i):undefined
@@ -446,16 +485,19 @@ export class Match {
     if(publicChoices)for(const [actor,target] of this.choices)actions[actor]=target
     const participants=this.skipParticipants(humans)
     const visibleSkips=visibleMotion.filter(actor=>this.skips.has(actor))
-    return {id:i,waitingForReady:this.phase==='Reveal'?[...this.waitingForReady]:undefined,names:[...this.names],looks:[...this.looks],visibleMotion,actions,visibleSkips,canSkip:participants.includes(i),skipping:this.skips.has(i),nightStep:this.nightStep,couple,partner,linkedDeath:this.linkedDeath,
-      dayTargets:this.dayTargets(i),scheduled:this.scheduled.get(i),waterResult:this.waterResult,
-      revived:[...this.revived],interrogation:this.partner(i),detained:this.officers.has(i),
+    return {id:i,waitingForReady:this.phase==='Reveal'?[...this.waitingForReady]:undefined,names:[...this.names],looks:[...this.looks],visibleMotion,actions,visibleSkips,canSkip:participants.includes(i),skipping:this.skips.has(i),nightStep:this.nightStep,isNight:this.isNight,couple,partner,linkedDeath:shooting?-1:this.linkedDeath,
+      dayEvents:this.phase==='Night'||finished(this.phase)?this.dayEvents:[],
+      nightEvents:this.daytime()||finished(this.phase)||
+        (shooting&&!this.isNight)?this.nightEvents:[],
+      dayTargets:this.dayTargets(i),scheduled:this.scheduled.get(i),waterResult:shooting?undefined:this.waterResult,
+      revived:shooting?[]:[...this.revived],interrogation:this.partner(i),detained:this.officers.has(i),
       arrestsLeft:this.roles[i]==='Officer'&&this.phase!=='Lobby'&&this.alive[i]?2-(this.arrests.get(i)?.used??0):undefined,
-      silenced:this.isSilenced(i),hunter:this.phase==='Hunter shot'?this.hunters[0]:-1,winner:this.winner,
+      silenced:this.isSilenced(i),hunter:myShot?i:-1,shotByHunter,winner:this.winner,
       recruits:[...this.recruits.get(i)??[]].filter(j=>this.alive[j]),
       recruited:[...this.recruits.values()].some(group=>group.has(i)),
       confirmedNominations:this.phase==='Nomination'?[...this.choices.keys()]:[],
       nominees:this.phase==='Voting'?this.nominees.filter(j=>this.alive[j]):[],
-      roster:this.roster,bots:this.bots,setup:this.setup,deck:this.deck,phase:this.phase,day:this.day,news:this.news,alive:[...this.alive],humans,online,
+      roster:this.roster,bots:this.bots,setup:this.setup,deck:this.deck,phase:this.phase,day:this.day,news:shooting?'':this.news,alive:[...this.alive],humans,online,
       accused:this.accused,remaining:this.deadline?Math.max(0,this.deadline-Date.now()):0,token:this.token,
       potions:this.witchTurn(i)?{askHeal:!this.spentHeal.has(i)&&!this.healing.has(i),poison:!this.spentPoison.has(i)}:undefined,
       role:this.phase==='Lobby'?'Undealt' as const:this.roles[i],secret:this.secrets[i],
@@ -476,6 +518,8 @@ export class Match {
     return pick([...new Set(list.filter(i=>score(i)===best))])
   }
   private dawn(){
+    this.dayEvents=[]
+    for(const target of this.officers.keys())this.nightEvents.push({kind:'detained',target})
     this.silenced.clear()
     this.protectedLastNight.clear()
     for(const [id,j] of this.choices){
@@ -497,29 +541,51 @@ export class Match {
       if(this.roles[id]==='Alpha Wolf')votes.push(target)
     }
     const prey=this.huntTarget(votes)
-    const victims=new Set<number>()
-    if(prey!=null&&!this.officers.has(prey)&&this.roles[prey]!=='Serial Killer'&&![...this.protectedLastNight.values()].includes(prey)){
-      // Only one bottle is needed, even if several witches opted in.
-      const healer=this.living.find(i=>this.healing.get(i))
-      if(healer!=null)this.spentHeal.add(healer)
-      else victims.add(prey)
-    }
-    // All attacks resolve together. Protection and healing apply only to the bite.
-    let otherAttack=false
+    const attacks={bite:new Set<number>(),stab:new Set<number>(),poison:new Set<number>(),execution:new Set<number>()}
+    if(prey!=null)attacks.bite.add(prey)
     for(const [id,target] of this.choices){
-      if(this.roles[id]==='Witch')this.spentPoison.add(id)
-      else if(this.roles[id]!=='Serial Killer'&&this.roles[id]!=='Officer')continue
-      if(this.officers.has(target)&&this.officers.get(target)!==id)continue
-      victims.add(target)
-      otherAttack=true
+      if(this.roles[id]==='Witch'){
+        this.spentPoison.add(id)
+        attacks.poison.add(target)
+      }else if(this.roles[id]==='Serial Killer')attacks.stab.add(target)
+      else if(this.roles[id]==='Officer'&&this.officers.get(target)===id)attacks.execution.add(target)
+    }
+    const victims=new Set<number>()
+    const protectedPlayers=new Set(this.protectedLastNight.values())
+    const healers=this.living.filter(i=>this.healing.get(i))
+    const survived={bite:'sparedBite',stab:'sparedStab',poison:'sparedPoison'} as const
+    let otherAttack=false
+    // One potion covers one player for the whole night. Resolve in priority
+    // order so network arrival times never decide which attack type is healed.
+    for(const kind of ['bite','stab','poison','execution'] as const){
+      for(const target of attacks[kind]){
+        if(kind!=='execution'){
+          const immune=this.officers.has(target)||(kind==='bite'&&this.roles[target]==='Serial Killer')
+          if(!immune&&!protectedPlayers.has(target)&&healers.length){
+            this.spentHeal.add(healers.shift()!)
+            protectedPlayers.add(target)
+          }
+          if(immune||protectedPlayers.has(target)){
+            this.nightEvents.push({kind:survived[kind],target})
+            continue
+          }
+        }
+        this.nightEvents.push({kind,target})
+        victims.add(target)
+        if(kind!=='bite')otherAttack=true
+      }
     }
     for(const target of victims)if(this.alive[target])this.eliminate(target)
+    if(this.linkedDeath>=0&&!victims.has(this.linkedDeath))this.nightEvents.push({kind:'heartbreak',target:this.linkedDeath})
     for(const [id,target] of this.choices){
       if(this.roles[id]!=='Medium'||this.alive[target]||this.absent.has(target))continue
       this.spentRevive.add(id)
       this.revived.push(target)
+      this.nightEvents.push({kind:'revived',target})
       this.alive[target]=true
     }
+    for(const target of this.silenced)if(this.alive[target])this.nightEvents.push({kind:'silence',target})
+    if(!this.nightEvents.length)this.nightEvents.push({kind:'quiet',target:-1})
     const names=[...victims].filter(i=>i!==this.linkedDeath).map(i=>this.names[i])
     const news=!names.length?'Nobody died last night.':otherAttack?
       'Deaths last night · '+names.join(', '):names[0]+' was taken by the pack.'
@@ -550,6 +616,8 @@ export class Match {
     if(leaders.length===1&&best>this.living.length/2){
       const id=leaders[0]
       this.eliminate(id)
+      this.dayEvents.push({kind:'hanged',target:id,role:this.roles[id]})
+      if(this.linkedDeath>=0)this.dayEvents.push({kind:'heartbreak',target:this.linkedDeath})
       news=this.names[id]+' was exiled · '+this.roles[id]
       if(this.roles[id]==='Jester'){
         this.enter('Jester wins',news,0)
@@ -577,7 +645,7 @@ export class Match {
         this.choices.set(i,ally||Math.random()<.5?spare:this.accused)
         continue
       }
-      const candidates=this.targets(i)
+      const candidates=this.targets(i).filter(j=>j!==i)
       const options=this.wolf(i)?candidates.filter(j=>!this.wolf(j)):candidates
       if(options.length)this.choices.set(i,pick(options))
     }

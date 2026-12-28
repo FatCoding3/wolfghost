@@ -1,33 +1,57 @@
 <script lang="ts">
+  import Notice from './Notice.svelte'
   import {onMount} from 'svelte'
   import {spare} from './match'
-  import {t,ui,panelKeys,dismissPanel,choose,decideHeal,aimDayAction,useDayAction,actionLabel} from './session.svelte'
+  import {statusIconUrl} from './statusIcons'
+  import {eventSeconds} from './nightEvents'
+  import {t,ui,panelKeys,dismissPanel,choose,decideHeal,aimDayAction,useDayAction,actionKey} from './session.svelte'
   import DeckView from './DeckView.svelte'
   import Setup from "./Setup.svelte"
+  import History from './History.svelte'
   import Help from './Help.svelte'
   import Profile from './Profile.svelte'
+  import NightReport from './NightReport.svelte'
   import RoleReveal from './RoleReveal.svelte'
   import Settings from './Settings.svelte'
   import Connection from './Connection.svelte'
-  const titles={role:'Your role',dayAction:'Holy water',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"Game settings",settings:'Settings',help:'How to play',disconnected:'Host disconnected',connect:'Connect'} as const
+  const titles={history:'Event history',hunterNotice:'Hunter shot',report:'Night report',role:'Your role',dayAction:'Holy water',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"Game settings",settings:'Settings',help:'How to play',disconnected:'Host disconnected',connect:'Connect'} as const
   let panel:HTMLDialogElement
   let s=$derived(ui.view)
-  let mandatory=$derived(ui.panel==='heal'||s.phase==='Reveal')
+  let mandatory=$derived(ui.panel==='report'||ui.panel==='heal'||s.phase==='Reveal')
   function dismiss(e:Event){
     if(mandatory){e.preventDefault();return}
     dismissPanel()
   }
+  $effect(()=>{
+    if(ui.panel!=='hunterNotice')return
+    const timer=setTimeout(()=>{
+      if(ui.panel==='hunterNotice')dismissPanel()
+    },eventSeconds*1000)
+    return ()=>clearTimeout(timer)
+  })
   onMount(()=>panel.showModal())
 </script>
-<dialog class={{utility:ui.panel==='connect'||ui.panel==='disconnected'}} bind:this={panel} closedby={mandatory?'none':'closerequest'} oncancel={dismiss} aria-label={t(ui.panel==='dayAction'&&s.role==='Officer'?'Detention':ui.panel?titles[ui.panel]:'Menu')}>
+<dialog class={{utility:ui.panel==='connect'||ui.panel==='disconnected'}} bind:this={panel} closedby={mandatory?'none':'closerequest'} oncancel={dismiss} aria-label={t(ui.panel==='report'&&s.dayEvents.length?'Day report':ui.panel==='dayAction'&&s.role==='Officer'?'Detention':ui.panel?titles[ui.panel]:'Menu')}>
   {#if ui.panel!=='confirm'&&ui.panel!=='dayAction'&&!mandatory}
     <button id="close" class="close" aria-label={t('Close')} onclick={dismiss}>×</button>
   {/if}
-  {#if ui.panel==='role'}
+  {#if ui.panel==='history'}
+    <History/>
+  {:else if ui.panel==='hunterNotice'}
+    <section class="hunter-notice">
+      <img src={statusIconUrl('shot')} alt=""/>
+      <h2>{t(s.shotByHunter?'You were shot by another Hunter.':'Your final shot')}</h2>
+      <p>{t(s.hunter===s.id?'Choose a living player to shoot or skip your turn.':'Wait for your turn to take your final shot.')}</p>
+      <div class="countdown" style:animation-duration={eventSeconds+'s'}></div>
+      <button class="gold" onclick={dismiss}>{t('Confirm')}</button>
+    </section>
+  {:else if ui.panel==='report'}
+    <NightReport/>
+  {:else if ui.panel==='role'}
     {#if s.role!=='Undealt'}<RoleReveal role={s.role}/>{/if}
   {:else if ui.panel==='dayAction'}
     <div class="decision water">
-      <h2>{t(s.role==='Officer'?'Detain {name} tonight?':'Throw holy water at {name}?',s.names[ui.confirmTarget])}</h2>
+      <h2><Notice message={s.role==='Officer'?'Detain {name} tonight?':'Throw holy water at {name}?'} name={s.names[ui.confirmTarget]}/></h2>
       {#if s.role==='Priest'}<p>{t('If they are not a wolf, you die.')}</p>
       {:else if s.arrestsLeft!=null}<p>{t('Detentions left · {name}',String(s.arrestsLeft))}</p>{/if}
       <div class="options">
@@ -40,19 +64,20 @@
       <div class="decision">
         {#if ui.panel==='heal'}
           <h2>{t('Use the healing potion tonight?')}</h2>
+          <p>{t('One potion saves one player. Priority is wolf bite, then knife attack, then poison.')}</p>
           <div class="options">
             <button class="spare" aria-keyshortcuts="Y" disabled={!ui.seconds} onclick={()=>decideHeal(true)}>{t('Yes')}</button>
             <button aria-keyshortcuts="N" disabled={!ui.seconds} onclick={()=>decideHeal(false)}>{t('No')}</button>
           </div>
         {:else if ui.panel==='confirm'}
-          <h2>{actionLabel(ui.confirmTarget)}?</h2>
+          <h2><Notice message={actionKey()} name={s.names[ui.confirmTarget]}/>?</h2>
           <div class="options">
             <button onclick={dismiss}>{t('Cancel')}</button>
             <button id="confirm" class="gold" disabled={!ui.seconds} onclick={()=>choose(ui.confirmTarget)}>{t('Confirm')}</button>
           </div>
         {:else}
           <div class="timer">{t('Voting')} · {Math.floor(ui.seconds/60)}:{String(ui.seconds%60).padStart(2,'0')}</div>
-          <h2>{t('Exile {name}?',s.names[s.accused])}</h2>
+          <h2><Notice message={'Exile {name}?'} name={s.names[s.accused]}/></h2>
           <div class="options">
             <button class="danger" aria-keyshortcuts="Y" disabled={!ui.seconds} onclick={()=>choose(s.accused)}>{t('Yes')}</button>
             <button class="spare" aria-keyshortcuts="N" disabled={!ui.seconds} onclick={()=>choose(spare)}>{t('No')}</button>
@@ -84,6 +109,14 @@
 </dialog>
 
 <style>
+  :global(dialog:has(.hunter-notice)){width:min(390px,94vw);border-color:#caa36e;background:linear-gradient(145deg,#22314a,#10192c)}
+  .hunter-notice{text-align:center}
+  .hunter-notice img{width:clamp(48px,11vh,80px)}
+  .hunter-notice h2{color:#ffda9d;margin:8px 0;font-size:22px}
+  .hunter-notice p{margin:8px 0 16px}
+  .hunter-notice button{width:100%}
+  .countdown{height:3px;background:#ffb482;margin-bottom:16px;transform-origin:left;animation:shrink linear forwards}
+  @keyframes shrink{to{transform:scaleX(0)}}
   :global(dialog:has(.decision)){width:min(410px,94vw);padding:18px 22px 22px;
     margin:auto auto 7dvh;border-color:#caa36e;background:linear-gradient(145deg,#22314a,#10192c);box-shadow:0 15px 55px #0009}
   :global(dialog:has(.decision)::backdrop){background:#04091944}

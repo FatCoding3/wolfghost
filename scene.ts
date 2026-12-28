@@ -1,3 +1,5 @@
+import {statusIconUrl} from './statusIcons'
+import {nightBadges,outcomes,type NightEvent} from './nightEvents'
 import {winterSky} from './winter'
 import {createSightCheck} from './sight'
 import {bearing,Motion,nextSeat,selectable,type Gesture} from './controls'
@@ -314,6 +316,7 @@ function makeArms(body:T.Mesh,animal:Animal,liftCape:ReturnType<typeof capeMotio
   const direction=new T.Vector3(),rotation=new T.Quaternion()
   function pose(target:T.Vector3|undefined,dt:number,reset:boolean){
     if(target)direction.copy(target).sub(body.parent!.position).applyAxisAngle(up,-body.parent!.rotation.y)
+    const self=target===body.parent!.position
     const sideToUse=direction.x>=0?1:-1
     for(const joint of arms){
       const {arm,finger,side}=joint
@@ -329,20 +332,21 @@ function makeArms(body:T.Mesh,animal:Animal,liftCape:ReturnType<typeof capeMotio
       joint.drape=reset||lift>=joint.drape?lift:lift+(joint.drape-lift)*Math.exp(-14*dt)
       if(joint.drape<.002)joint.drape=0
       if(pointing){
-        direction.sub(arm.position)
+        if(self)direction.set(.12,-1,.52)
+        else direction.sub(arm.position)
         const turn=previous?blend:1
         if(duck){
           const yaw=Math.atan2(side*direction.x,direction.z)
           joint.yaw+=(yaw-joint.yaw)*turn
         }else{
-          direction.y=.089*Math.hypot(direction.x,direction.z)
+          if(!self)direction.y=.089*Math.hypot(direction.x,direction.z)
           rotation.setFromUnitVectors(forward,direction.normalize())
           joint.aim.slerp(rotation,turn)
         }
       }
       if(duck){
         // Unfold laterally before raising the tip, then reverse the arc.
-        arm.rotation.set(.245-.397*f+.095*Math.sin(Math.PI*f),side*(3.124+(joint.yaw-3.124)*f),0,'YXZ')
+        arm.rotation.set(.245+(self?.84:-.397)*f+.095*Math.sin(Math.PI*f),side*(3.124+(joint.yaw-3.124)*f),0,'YXZ')
       }else{
         arm.quaternion.slerpQuaternions(joint.rest,joint.aim,f)
       }
@@ -851,7 +855,10 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
   const badges=document.createElement('span')
   badges.className='player-badges'
   badges.append(skipBadge,action)
-  label.append(caption,meter,badges)
+  const statusIcon=document.createElement('span')
+  statusIcon.className='night-status'
+  statusIcon.setAttribute('role','img')
+  label.append(statusIcon,caption,meter,badges)
   const spirit=new T.Mesh(spiritGeometry,spiritMaterial)
   spirit.visible=false
   root.add(spirit)
@@ -887,7 +894,7 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
     label.style.opacity=blocked?String(faded.opacity):''
   }
   return {animal,color,dispose,root,head,label,caption,meter,body,spirit,setSilhouette,setObstructing,
-    pose:arms.pose,action,skipBadge,get parts(){return spirit.visible?spiritParts:parts}}
+    pose:arms.pose,action,skipBadge,statusIcon,get parts(){return spirit.visible?spiritParts:parts}}
 
 }
 function landscape(scene:T.Scene,treePlane:T.Plane){
@@ -987,6 +994,14 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
   let back=cameraBack[defaults.cameraDistance]
   const focus=new T.Vector3()
   const updateSight=createSightCheck()
+  let lastEvents:NightEvent[]|undefined
+  let statuses:ReturnType<typeof nightBadges>={}
+  const ground=new T.Plane(up,0),aimRay=new T.Raycaster(),aim=new T.Vector2()
+  const feet=new T.Mesh(new T.RingGeometry(.69,.74,64),new T.MeshBasicMaterial({
+    color:0xffda9d,transparent:true,opacity:.9,depthWrite:false
+  }))
+  feet.rotation.x=-Math.PI/2
+  scene.add(feet)
   let layout:number[]|undefined
   let desired=0,tilt=0,yaw=0,pitch=0,prev=0,last=-1
   let drag:number[]|undefined
@@ -1098,7 +1113,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         layout=undefined
       }
     },
-    render(ms:number,v:View,yaws:number[],pitches:number[],speechLevels:Uint8Array,menu:boolean,preview=-1,follow:number|null=null,showFront=false,lobbyName?:LobbyName){
+    render(ms:number,v:View,yaws:number[],pitches:number[],speechLevels:Uint8Array,menu:boolean,preview=-1,follow:number|null=null,showFront=false,lobbyName?:LobbyName,reportOpen=false){
       const dt=Math.min(.06,(ms-prev)*.001),t=ms*.001
       prev=ms
       if(snapped>=0&&!selectable(v,snapped))snapped=-1
@@ -1107,10 +1122,11 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
       }else{
         yaw+=(desired-yaw)*(1-Math.exp(-20*dt));pitch+=(tilt-pitch)*(1-Math.exp(-20*dt))
       }
-      const night=v.phase==='Night'
+      const night=v.isNight
       darkness.value=environment(t,night)
       const watching=follow!==null
       const overview=follow===-1
+      feet.visible=false
       if(menu&&!watching){
         // Leave the fire at the origin and frame just the editable avatar on its right.
         layout=undefined
@@ -1158,6 +1174,8 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
       const human=v.humans.includes(anchor)
       const look=watching&&!overview?(human?yaws[anchor]:Math.sin(t*.84+anchor*6.8)*.72):yaw
       const incline=watching&&!overview?(human?pitches[anchor]:Math.sin(t*1.28+anchor)*.095):pitch
+      // Keep the networked head pose within its normal range while looking down.
+      const down=watching||menu||v.phase==='Lobby'?0:T.MathUtils.smoothstep(-pitch,.4,.68)
       const heading=seatAngle+look
       const targetBack=cameraBack[prefs.cameraDistance]
       back=third?back+(targetBack-back)*(1-Math.exp(-15*dt)):targetBack
@@ -1176,7 +1194,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         const elevation=Math.max(.08,Math.min(.72,.08+incline+Math.max(0,back-3.5)*.045))
         focus.copy(cam.position)
         // Frame the face below the phase banner at close range.
-        focus.y=1.42+Math.max(0,cameraBack.Far-back)*.19
+        focus.y=(1.42+Math.max(0,cameraBack.Far-back)*.19)*(1-down)
         cam.position.x+=Math.sin(facing)*back
         cam.position.z-=Math.cos(facing)*back
         cam.position.y+=Math.tan(elevation)*back
@@ -1195,11 +1213,12 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         focus.x+=dx*distance*Math.cos(angle)
         focus.z+=dz*distance*Math.cos(angle)
         focus.y+=distance*Math.sin(angle)
+        focus.lerp(people[anchor].root.position,down)
         cam.position.x-=dx*depth
         cam.position.z-=dz*depth
         cam.position.y+=height*Math.cos(angle)-back*Math.sin(angle)
         cam.lookAt(focus)
-      }else cam.rotation.set(pitch,-heading,0,'YXZ')
+      }else cam.rotation.set(T.MathUtils.lerp(pitch,-Math.PI/2,down),-heading,0,'YXZ')
       cam.updateMatrixWorld()
       // In external views the local seat is centered. Keep its editable name
       // above the head without covering the lobby banner or the action buttons.
@@ -1221,7 +1240,12 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
       const aimX=cursor?cursor.x*2/innerWidth-1:0
       const aimY=cursor?1-cursor.y*2/innerHeight:0
       let target=-1,min=Infinity
-      people.forEach(({animal,root,head,label,caption,meter,body,spirit,setSilhouette,pose,action,skipBadge},i)=>{
+      const events=v.dayEvents.length?v.dayEvents:v.nightEvents
+      if(lastEvents!==events){
+        lastEvents=events
+        statuses=nightBadges(lastEvents)
+      }
+      people.forEach(({animal,root,head,label,caption,meter,body,spirit,setSilhouette,pose,action,skipBadge,statusIcon},i)=>{
         const skipText=v.visibleSkips.includes(i)?translate(prefs.language,'Skipped'):''
         if(skipBadge.textContent!==skipText)skipBadge.textContent=skipText
         root.visible=ring.includes(i)&&(third||i!==v.id)
@@ -1275,7 +1299,19 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         const y=((1-point.y)*innerHeight/2-(tall?14:0)).toFixed(2)
         label.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
         const name=v.names[i]
-        const text=name+(dead?' · '+translate(prefs.language,'Ghost'):i===v.id?'':v.pack.includes(i)?' ◆':human?' •':'')
+        const prisoner=v.detained?v.id:v.interrogation
+        const kind=reportOpen||watching?undefined:i===prisoner?'detained':statuses[i]
+        if(statusIcon.dataset.kind!==kind||statusIcon.lang!==prefs.language){
+          statusIcon.lang=prefs.language
+          statusIcon.hidden=!kind
+          if(kind){
+            statusIcon.dataset.kind=kind
+            const {message}=outcomes[kind]
+            statusIcon.setAttribute('aria-label',translate(prefs.language,message,name))
+            statusIcon.style.backgroundImage=`url("${statusIconUrl(kind)}")`
+          }else delete statusIcon.dataset.kind
+        }
+        const text=name+(dead&&!kind?' · '+translate(prefs.language,'Ghost'):i===v.id?'':v.pack.includes(i)?' ◆':human?' •':'')
         if(caption.data!==text)caption.data=text
         const status=choice==null?'':vote?translate(prefs.language,choice===spare?'No':'Yes'):
           translate(prefs.language,v.confirmedNominations.includes(i)?'Nominate {name}':'Pointing at {name}',v.names[choice])
@@ -1285,6 +1321,17 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         label.classList.toggle('speaking',speaking)
       })
       if(snapped>=0)target=snapped
+      else if(!watching&&!menu&&v.alive[v.id]){
+        aimRay.setFromCamera(aim.set(aimX,aimY),cam)
+        const seat=people[v.id].root.position
+        if(aimRay.ray.intersectPlane(ground,point)&&point.distanceToSquared(seat)<=.74**2){
+          const allowed=v.phase==='Discussion'||((night||v.phase==='Nomination')&&v.choice==null&&v.targets.includes(v.id))
+          // Never redirect a blocked self-action to the closest other seat.
+          target=allowed?v.id:-1
+          feet.visible=allowed
+          feet.position.copy(seat).y=.045
+        }
+      }
       updateSight(cam,people,follow??(menu?-1:target))
       if(target!==last){
         if(last>=0)people[last].label.classList.remove('target')

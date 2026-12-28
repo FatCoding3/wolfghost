@@ -42,11 +42,11 @@ test('night spectators see silent players turn without receiving their voice lev
   yaw[1]=Math.PI
   pitch[1]=-.68
   const packet=spectatorPacket(true,[0,1],yaw,pitch)
-  const angles=readMotion(packet,1,count*2)
+  const angles=readMotion(packet,1,count*2,{})
   assert.deepEqual([...angles.slice(0,6)],[128,128,255,1,0,0])
-  assert.equal(readMotion(packet,0,count*2),undefined)
+  assert.equal(readMotion(packet,0,count*2,{}),undefined)
   const player=roomPacket(game,0,[0,1],yaw,pitch,new Uint8Array(count).fill(199))
-  assert.deepEqual([...readMotion(player,game.token,count*3).slice(3,6)],[0,0,0])
+  assert.deepEqual([...readMotion(player,game.token,count*3,{}).slice(3,6)],[0,0,0])
 })
 
 test('a guest keeps their character when a name needs a temporary suffix',async()=>{

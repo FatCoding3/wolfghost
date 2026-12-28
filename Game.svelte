@@ -1,7 +1,7 @@
 <script lang="ts">
-  import {t,ui,start,show,panelKeys,point,aimDayAction,actionLabel} from './session.svelte'
-  import SkipButton from './SkipButton.svelte'
-  import {announcement} from './i18n'
+  import {t,ui,start,show,panelKeys,point,aimDayAction,actionKey} from './session.svelte'
+  import {statusIconUrl} from './statusIcons'
+  import Notice from './Notice.svelte'
   import {finished,spare} from './match'
   let s=$derived(ui.view)
   let done=$derived(finished(s.phase))
@@ -20,17 +20,18 @@
     if(!s.alive[s.id]&&s.hunter!==s.id)return ''
     if(voting)return s.choice==null?'':t('Chosen')+' · '+t(s.choice===spare?'No':'Yes')
     if(s.potions&&!s.potions.poison)return t('Poison used')
-    if(s.potions&&s.choice!=null)return t('Poisoned · {name}',s.names[s.choice])
-    if(s.choice!=null)return t('Chosen')+' · '+s.names[s.choice]
+    if(s.choice!=null)return ''
     if(!s.targets.length)return ''
     if(!locked)return t('Aim at a player')
-    return actionLabel(ui.target)
+    return t(actionKey(),s.names[ui.target])
   })
   let news=$derived.by(()=>{
+    if(s.phase==='Discussion'&&s.nightEvents.length)return ''
     if(pairing)return t(s.role!=='Cupid'?'Cupid is choosing the lovers.':s.couple.length===0?'Choose the first lover.':s.couple.length===1?'Choose the second lover.':'Pair chosen.')
     if(night&&s.nightStep==='Lovers')return t(s.channel==='Lovers'?'You can talk privately now.':'The lovers are talking.')
+    if(s.dayEvents.length)return ''
     if(voting&&s.accused===s.id)return t('The village is voting on you.')
-    return announcement(ui.settings.language,s.news)
+    return s.news
   })
   let openedBallot=$state<number>()
   $effect(()=>{
@@ -41,17 +42,20 @@
       show('ballot')
     }
   })
+  function confirmSkill(){
+    const target=ui.target
+    if(ui.panel||!ui.seconds||s.choice!=null||!s.targets.includes(target))return
+    if(s.hunter!==s.id)point(target)
+    ui.confirmTarget=target
+    show('confirm')
+  }
   function act(){
     if(ui.panel)return
     if(canPoint){
       if(pointTarget>=0||pointing!=null)point(pointTarget)
     }else if(enabled){
       if(done)start()
-      else{
-        if(s.hunter!==s.id)point(ui.target)
-        ui.confirmTarget=ui.target
-        show('confirm')
-      }
+      else confirmSkill()
     }
   }
   let clickStart:{x:number,y:number,token:number}|undefined
@@ -73,7 +77,7 @@
   onkeydown={e=>{if(e.key==='Enter'&&!ui.chatOpen&&!e.repeat&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLInputElement)&&!e.isComposing)act()}}/>
 <section id="phase">
   <small id="mode">
-    {#if !night||s.nightStep!=='Hunt'}{t(night?'NIGHT':'DAY')} {s.day} · {/if}
+    {#if !night||s.nightStep!=='Hunt'}{t(s.isNight?'NIGHT':'DAY')} {s.day} · {/if}
     {s.alive.filter(Boolean).length} {t('ALIVE')}
   </small>
   <div class="headline">
@@ -82,17 +86,15 @@
     {#if s.winner>=0}<b>{s.names[s.winner]}</b>{/if}
     {#if !done}<time>{clock}</time>{/if}
   </div>
-  {#if night&&s.nightStep==='Lovers'&&s.news}<div>{announcement(ui.settings.language,s.news)}</div>{/if}
-  {#if news}<span id="news">{news}</span>{/if}
+  {#if night&&s.nightStep==='Lovers'&&s.news&&!s.dayEvents.length}<div><Notice line={s.news}/></div>{/if}
+  {#if news}<span id="news"><Notice line={news}/></span>{/if}
   {#if s.waterResult}
-    <div class="water-result">{t(s.waterResult.wolf?'{name} was a wolf and died from holy water.':'{name} threw holy water at the wrong person and died of shame.',s.names[s.waterResult.victim])}</div>
+    <div class="water-result"><Notice message={s.waterResult.wolf?'{name} was a wolf and died from holy water.':'{name} threw holy water at the wrong person and died of shame.'} name={s.names[s.waterResult.victim]}/></div>
   {/if}
-  {#if s.revived.length}<div>{t('{name} returned to life.',s.revived.map(i=>s.names[i]).join(', '))}</div>{/if}
-  {#if s.detained}<div>{t('Detained · Your abilities are blocked.')}</div>
-  {:else if !night&&!done&&s.scheduled!=null}<div>{t('Tonight’s prisoner · {name}',s.names[s.scheduled])}</div>{/if}
+  {#if s.detained}<div class="detained"><img src={statusIconUrl('detained')} alt=""/>{t('Detained · Your abilities are blocked.')}</div>
+  {:else if !night&&!done&&s.scheduled!=null}<div><Notice message={'Tonight’s prisoner · {name}'} name={s.names[s.scheduled]}/></div>{/if}
   {#if s.silenced}<div>{t('Silenced today')}</div>{/if}
-  {#if s.linkedDeath>=0}<div>{t('{name} died of heartbreak.',s.names[s.linkedDeath])}</div>{/if}
-  {#if s.canSkip&&ui.panel!=='dayAction'&&ui.panel!=='confirm'&&ui.panel!=='heal'}<div class="skip-slot"><SkipButton/></div>{/if}
+  {#if s.linkedDeath>=0&&!s.dayEvents.length&&!s.nightEvents.some(e=>e.kind==='heartbreak'&&e.target===s.linkedDeath)}<div><Notice message={'{name} died of heartbreak.'} name={s.names[s.linkedDeath]}/></div>{/if}
 </section>
 {#if ui.locked&&ui.settings.cameraView!=='Front view'}<div id="aim" class={{lock:locked}}></div>{/if}
 <div id="controls" hidden={ui.panel==='dayAction'||ui.panel==='confirm'||ui.panel==='ballot'||ui.panel==='heal'}>
@@ -103,7 +105,7 @@
   {/if}
   {#if canPoint}
     <div class="point-control">
-      {#if pointing!=null}<div>{t('Pointing at {name}',s.names[pointing])}</div>{/if}
+      {#if pointing!=null}<div><Notice message={'Pointing at {name}'} name={s.names[pointing]}/></div>{/if}
       <button id="point" aria-keyshortcuts="E" data-mouse={t('Left click')} disabled={pointTarget<0&&pointing==null}
         onclick={act}>{pointTarget>=0?t('Point at {name}',s.names[pointTarget]):t(pointing==null?'Point':'Lower hand')}</button>
     </div>
@@ -112,19 +114,20 @@
     <button class="gold" aria-keyshortcuts={panelKeys.ballot} onclick={()=>show('ballot')}>{t('Voting')}</button>
   {:else if enabled}
     <button id="act" aria-keyshortcuts={done?undefined:panelKeys.confirm} data-mouse={done?undefined:t('Left click')} class="gold" onclick={act}>{label}</button>
+  {:else if !done&&!voting&&s.choice!=null&&s.alive[s.id]&&(!s.potions||s.potions.poison)}
+    <div class="action-status" role="status"><Notice message={s.potions?'Poisoned · {name}':'Chosen · {name}'} name={s.names[s.choice]}/></div>
   {:else if label}
     <div class="action-status" role="status">{label}</div>
   {/if}
 </div>
 <style>
+  .detained img{width:26px;vertical-align:middle;margin-right:5px}
   .water-action{display:block;margin:0 auto 6px;padding:8px 14px}
   .water-result{color:#b6efff}
   .point-control{font-size:13px;color:#ffda9d}
   #point{font-size:13px;padding:9px 15px;margin-top:4px;color:#ffda9d}
+  .headline b{color:#ffda8c}
   .headline{display:flex;align-items:center;justify-content:center;gap:12px;margin:3px 0}
   time{font:700 clamp(16px,2vw,23px)/1.2 system-ui;font-variant-numeric:tabular-nums;
     color:#ffda9d;border-left:1px solid #ffda9d70;padding-left:12px}
-  @media(min-width:701px),(min-width:560px) and (max-height:560px){
-    .skip-slot{position:fixed;top:calc(var(--bar-top) + var(--bar-size));left:3%}
-  }
 </style>
