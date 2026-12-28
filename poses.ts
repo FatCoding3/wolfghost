@@ -30,3 +30,10 @@ export function roomPacket(game:Match,viewer:number,humans:number[],yaws:number[
   }
   return bytes
 }
+
+// Spectators get head angles only, without voice levels or game actions.
+export function spectatorPacket(night:boolean,humans:number[],yaws:number[],pitches:number[]){
+  const bytes=packet(Number(night),count*2)
+  for(const i of humans)writePose(bytes,header+i*2,yaws[i],pitches[i])
+  return bytes
+}

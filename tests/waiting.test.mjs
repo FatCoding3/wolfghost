@@ -1,0 +1,61 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Match,count} from '../match.ts'
+import {pendingSeat,roomCanHear,waitingTable,waitingSeat} from '../waiting.ts'
+import {spectatorPacket,roomPacket,readMotion} from '../poses.ts'
+import {validProfile} from '../profiles.ts'
+
+test('waiting room joins lobby voice, then separates in both directions throughout the match',()=>{
+  const match=new Match()
+  const outer=count
+  for(const phase of ['Lobby','Night','Discussion','Nomination','Voting','Hunter shot','Village wins','Lobby']){
+    match.phase=phase
+    assert.equal(roomCanHear(match,0,outer),phase==='Lobby')
+    assert.equal(roomCanHear(match,outer,0),phase==='Lobby')
+    assert.equal(roomCanHear(match,outer,outer+1),true)
+    assert.equal(roomCanHear(match,0,1),match.canHear(0,1))
+    assert.equal(roomCanHear(match,outer,outer),false)
+    assert.equal(roomCanHear(match,outer,pendingSeat),false)
+    assert.equal(roomCanHear(match,pendingSeat,0),false)
+  }
+})
+test('spectator roster has stable seat IDs and no secret actions',()=>{
+  const game=new Match()
+  game.start()
+  const visible=waitingTable(game)
+  assert.deepEqual(Object.keys(visible).sort(),['lobby','night','table'])
+  assert.equal(visible.night,true)
+  for(const p of visible.table)assert.deepEqual(Object.keys(p).sort(),['animal','bot','color','id','name'])
+  game.choices.set(0,1)
+  game.alive[3]=false
+  game.secrets[0]='private'
+  assert.deepEqual(waitingTable(game),visible)
+  for(let i=count;i<pendingSeat;i++)assert.equal(validProfile(waitingSeat(i)),true)
+})
+
+test('night spectators see silent players turn without receiving their voice levels or actions',()=>{
+  const game=new Match()
+  game.start()
+  game.roles[0]=game.roles[1]='Villager'
+  const yaw=Array(count).fill(0),pitch=Array(count).fill(0)
+  yaw[1]=Math.PI
+  pitch[1]=-.68
+  const packet=spectatorPacket(true,[0,1],yaw,pitch)
+  const angles=readMotion(packet,1,count*2)
+  assert.deepEqual([...angles.slice(0,6)],[128,128,255,1,0,0])
+  assert.equal(readMotion(packet,0,count*2),undefined)
+  const player=roomPacket(game,0,[0,1],yaw,pitch,new Uint8Array(count).fill(199))
+  assert.deepEqual([...readMotion(player,game.token,count*3).slice(3,6)],[0,0,0])
+})
+
+test('a guest keeps their character when a name needs a temporary suffix',async()=>{
+  const {availableProfile,readProfile}=await import('../profiles.ts')
+  const original={name:'Mèo Mướp',animal:'Cat',color:4}
+  const profile=readProfile({...original,id:0,host:true})
+  assert.deepEqual(profile,original)
+  assert.equal(readProfile({...original,animal:'bad'}),undefined)
+  assert.deepEqual(availableProfile(profile,['mèo mướp','Mèo Mướp 2']),{...original,name:'Mèo Mướp 3'})
+  assert.deepEqual(profile,original)
+  const long={...profile,name:'1234567890123456'}
+  assert.ok(validProfile(availableProfile(long,[long.name])))
+})

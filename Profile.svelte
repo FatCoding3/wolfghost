@@ -1,16 +1,18 @@
 <script lang="ts">
   import {onMount} from 'svelte'
   import {animals,colors,validProfile,sameName,type Animal} from './profiles'
-  import {t,ui,saveProfile,closePanel} from './session.svelte'
+  import {t,ui,saveProfile} from './session.svelte'
   import {portraitStudio} from './scene'
 
   const id=ui.view.id
-  let name=$state(ui.view.names[id])
-  let animal=$state<Animal>(ui.view.looks[id].animal)
-  let color=$state(ui.view.looks[id].color)
+  const home=ui.menu
+  const initial=home?ui.profile:{name:ui.view.names[id],...ui.view.looks[id]}
+  let name=$state(initial.name)
+  let animal=$state<Animal>(initial.animal)
+  let color=$state(initial.color)
   let draft=$derived({name:name.trim().normalize('NFC'),animal,color})
   let error=$derived(!validProfile(draft)?t('Use 1–16 letters, digits, spaces, - or _.'):
-    ui.view.roster.some(i=>i!==id&&sameName(ui.view.names[i],draft.name))?t('Name already in use'):'')
+    !home&&(ui.view.roster.some(i=>i!==id&&sameName(ui.view.names[i],draft.name))||ui.outside.some(p=>sameName(p.name,draft.name)))?t('Name already in use'):'')
   let preview:HTMLCanvasElement
   const icons:HTMLCanvasElement[]=[]
   let studio=$state.raw<ReturnType<typeof portraitStudio>>()
@@ -32,9 +34,9 @@
     </div>
     <div>
       <label>{t('Player name')}
-        <input id="player-name" bind:value={name} maxlength="16" autocomplete="off" oninput={()=>ui.error=''}/>
+        <input id="player-name" required bind:value={name} maxlength="16" autocomplete="off" oninput={()=>ui.error=''}/>
       </label>
-      {#if error}<div role="alert">{error}</div>{/if}
+      {#if name&&error}<div role="alert">{error}</div>{/if}
       <div class="caption">{t('Avatar')}</div>
       <div class="animals">
         {#each animals as a,i}
@@ -53,7 +55,6 @@
     </div>
   </div>
   <div class="buttons">
-    <button type="button" onclick={closePanel}>{t('Cancel')}</button>
     <button class="gold" disabled={!!error}>{t('Apply')}</button>
   </div>
 </form>

@@ -3,6 +3,8 @@ import {roles} from './deck.ts'
 export type Language='en'|'vi'
 
 const vi={
+  'Profile saved for this visit only.':'Chỉ lưu nhân vật cho lần chơi này.',
+  'Play with bots':'Chơi với bot',
   'Character':'Nhân vật','Player name':'Tên người chơi','Outfit color':'Màu áo','Avatar':'Diện mạo',
   'Name already in use':'Tên này đã có người dùng','Use 1–16 letters, digits, spaces, - or _.':'Dùng 1–16 chữ cái, chữ số, dấu cách, - hoặc _.',
   'Fox':'Cáo','Rabbit':'Thỏ','Panda':'Gấu trúc','Tiger':'Hổ','Owl':'Cú mèo','Deer':'Hươu',
@@ -115,7 +117,7 @@ const vi={
   'Invite player':'Mời bạn','Start game':'Bắt đầu',
   'Muted':'Đã tắt mic','Mic off':'Mic tắt','Mic on':'Mic bật',
   'Voice':'Âm thanh','Chat':'Trò chuyện',
-  'Lobby':'Phòng chờ','Discussion':'Thảo luận','Voting':'Bình chọn','Nomination':'Đề cử','Night':'Ban đêm','Daytime':'Ban ngày',
+  'Lobby':'Sảnh chơi','Discussion':'Thảo luận','Voting':'Bình chọn','Nomination':'Đề cử','Night':'Ban đêm','Daytime':'Ban ngày',
   'Village wins':'Phe dân thắng','Wolves win':'Phe sói thắng',
   'Werewolf':'Ma sói','Seer':'Tiên tri','Villager':'Dân làng','Ghost':'Hồn ma','Undealt':'Chưa chia vai',
   'Everyone':'Tất cả','Ghosts':'Hồn ma','Pack':'Bầy sói','Silent':'Im lặng','Village':'Dân làng',
@@ -153,14 +155,19 @@ const vi={
   'Copied':'Đã sao chép','Copy selected text manually':'Hãy sao chép phần đã chọn',
   'TURN unavailable. Check your network or configure a private relay.':'Không kết nối được TURN. Kiểm tra mạng hoặc cấu hình máy chủ chuyển tiếp riêng.',
   'TURN hides your IP from other players. If unavailable, the connection stops.':'TURN ẩn IP của bạn với người chơi khác. Nếu TURN không hoạt động, kết nối sẽ dừng.',
-  'Group password for private relay':'Mật khẩu nhóm để dùng máy chủ chuyển tiếp riêng',
+  'Group password':'Mật khẩu nhóm',
   'Incorrect group password.':'Mật khẩu nhóm không đúng.',
   'Relay configuration incomplete. Ask the administrator to check the Worker settings.':'Máy chủ chuyển tiếp chưa được cấu hình đầy đủ. Nhờ quản trị viên kiểm tra cài đặt Worker.',
   'Too many requests. Try again in a minute.':'Quá nhiều yêu cầu. Hãy thử lại sau một phút.',
   'TURN credentials unavailable. Ask the administrator to check the TURN key.':'Không lấy được thông tin kết nối TURN. Nhờ quản trị viên kiểm tra khóa TURN.',
   'Room code':'Mã phòng','Connect':'Kết nối','Copy code':'Sao chép mã',
   'Preparing connection…':'Đang chuẩn bị kết nối…','Connecting…':'Đang kết nối…',
-  'Anyone with the code can join. Closing this window keeps the code active until you disconnect.':'Ai có mã đều có thể vào. Bạn có thể đóng cửa sổ này. Mã vẫn dùng được đến khi bạn ngắt kết nối.',
+  'Anyone with this code can join until you disconnect.':'Ai có mã cũng vào được đến khi bạn ngắt kết nối.',
+  'Enter waiting room':'Vào phòng chờ','Join the table':'Vào bàn chơi','Cancel queue':'Hủy xếp hàng',
+  'Join next match':'Đăng ký ván sau','Switch view':'Đổi góc nhìn',
+  'Shared chat':'Trò chuyện chung','Waiting room only':'Riêng phòng chờ',
+  'Leaving the table forfeits your seat for this match. Continue?':'Bạn sẽ rời ván hiện tại và chỉ có thể vào lại bàn khi ván kết thúc. Tiếp tục?',
+  'Overview':'Toàn cảnh','Rear view':'Sau lưng',
   'Waiting room':'Phòng chờ','Match in progress':'Ván đang diễn ra','Table full':'Bàn đã đầy',
   'Your position · {name}':'Vị trí của bạn · {name}',
   'You will join automatically when a lobby seat opens.':'Bạn sẽ tự động vào bàn khi sảnh có chỗ trống.',
@@ -219,5 +226,5 @@ export function announcement(lang:Language,line:string){
   return line
 }
 export function chatLine(lang:Language,line:string){
-  return line.replace(/^\[(Everyone|Ghosts|Pack|Village|Lovers|Interrogation)\] /,(_,channel:TextKey)=>'['+translate(lang,channel)+'] ')
+  return line.replace(/^\[(Waiting room|Everyone|Ghosts|Pack|Village|Lovers|Interrogation)\] /,(_,channel:TextKey)=>'['+translate(lang,channel)+'] ')
 }

@@ -1,11 +1,13 @@
 <script lang="ts">
-  import {onMount,untrack} from 'svelte'
-  import {invitation,updateQueue,stopInvitation} from './invitation.svelte'
-  import {t,ui,arrows,aimDayAction,initialize,applySettings,applyMix,show,press,start,connect,toggleMic} from './session.svelte'
+  import {onMount} from 'svelte'
+  import {invitation,stopInvitation} from './invitation.svelte'
+  import {t,ui,arrows,aimDayAction,initialize,applySettings,applyMix,show,press,start,connect} from './session.svelte'
   import {plannedSize,ready,setupError} from "./deck"
   import {count,openRoom,finished} from './match'
   import {cameraSteps,cameraViews} from './settings'
   import {announcement} from './i18n'
+  import Comms from './Comms.svelte'
+  import Waiting from './Waiting.svelte'
   import Logo from './Logo.svelte'
   import Game from './Game.svelte'
   import ChatSidebar from './ChatSidebar.svelte'
@@ -27,11 +29,6 @@
       stopInvitation()
       dispose?.()
     }
-  })
-  let queueReason=$derived(!lobby?'playing':s.roster.length>=count?'full':'')
-  $effect(()=>{
-    const reason=queueReason
-    untrack(()=>updateQueue(reason))
   })
   $effect(applySettings)
   $effect(applyMix)
@@ -85,7 +82,7 @@
   }
   let lastZoom=-Infinity
   function zoom(e:WheelEvent){
-    if(e.target!==canvas||ui.menu||ui.panel||ui.settings.cameraView==='First person'||!e.deltaY||e.ctrlKey||e.metaKey)return
+    if(e.target!==canvas||ui.panel||(ui.watch?ui.follow<0:ui.menu||ui.settings.cameraView==='First person')||!e.deltaY||e.ctrlKey||e.metaKey)return
     // Coalesce trackpad events from one scroll gesture.
     const elapsed=e.timeStamp-lastZoom
     lastZoom=e.timeStamp
@@ -112,7 +109,8 @@
       }
       return
     }
-    if(e.key.toUpperCase()==='M'&&s.online&&ui.settings.pushToTalk){
+    if(!ui.menu&&e.key.toUpperCase()==='K'){show('help');return}
+    if(e.key.toUpperCase()==='M'&&(s.online||ui.watch)&&ui.settings.pushToTalk){
       e.preventDefault()
       press(true)
       return
@@ -126,7 +124,7 @@
       const next=cameraViews.indexOf(ui.settings.cameraView)+1
       ui.settings.cameraView=cameraViews[next%cameraViews.length]
     }
-    // The key printed on each visible button is also its binding.
+    // Use the same shortcut for the button hint and keyboard activation.
     const key=e.key.toUpperCase()
     if(!/^[A-Z]$/.test(key))return
     const button=document.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${key}"]:enabled`)
@@ -139,22 +137,19 @@
 
 <svelte:window onwheel={zoom} onkeydown={keydown} onkeyup={e=>{if(e.key.toUpperCase()==='M')press(false)}} onblur={()=>{press(false);release()}}/>
 <canvas bind:this={canvas} id="scene" aria-label={t('Look around the campfire')}></canvas>
-<div class={{home:ui.menu,lobby:!ui.menu&&lobby}}>
+<div class={{home:ui.menu&&!ui.watch,lobby:!ui.menu&&lobby}}>
+  {#if ui.watch}
+    <Waiting watch={ui.watch} {toggleChat}/>
+  {:else}
+  {#if !ui.menu}
   <header>
-    {#if ui.menu}
-      <button id="language" lang={ui.settings.language==='en'?'vi':'en'}
-        onclick={()=>ui.settings.language=ui.settings.language==='en'?'vi':'en'}>
-        {ui.settings.language==='en'?'Tiếng Việt':'English'}
-      </button>
-    {:else}
-      <button id="deck" aria-keyshortcuts="D" aria-haspopup="dialog" onclick={()=>show('deck')}>
+      <button id="deck" title={t('Deck')} aria-label={t('Deck')} aria-keyshortcuts="D" aria-haspopup="dialog" onclick={()=>show('deck')}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
           <path d="M6 19 2 5l10-3 1 3"/><rect x="8" y="5" width="13" height="17" rx="2"/>
           <path d="m14.5 9 3 4.5-3 4.5-3-4.5z" fill="currentColor"/>
         </svg>
-        {t('Deck')}
+        <span>{t('Deck')}</span>
       </button>
-    {/if}
     <div>
       {#if playing&&typeof document.documentElement.requestPointerLock==='function'}
         <button id="look" aria-pressed={ui.locked} aria-keyshortcuts="L" aria-label={lookLabel} title={lookLabel} onclick={toggleLook}>
@@ -169,38 +164,64 @@
           <circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="13" cy="18" r="2"/>
         </svg>
       </button>
-      <button id="help" aria-keyshortcuts="K" aria-label={t('How to play')} onclick={()=>show('help')}>?</button>
-      {#if !ui.menu}<button id="room" aria-keyshortcuts="B" onclick={()=>show('room')}>{t(s.online?'Room':'Menu')}</button>{/if}
+      <button id="room" aria-keyshortcuts="B" onclick={()=>show('room')}>{t(s.online?'Room':'Menu')}</button>
     </div>
   </header>
+  {/if}
+  {#if !ui.profileSaved&&ui.menu}<div class="profile-warning" role="status">{t('Profile saved for this visit only.')}</div>{/if}
   {#if ui.fatal}
     <section id="phase">{t('Wolfghost needs WebGL 2. Enable hardware acceleration or try another browser.')}</section>
   {:else if ui.menu}
     <section class="masthead">
-      <div class="crest"><Logo/></div>
-      <h1>Wolfghost</h1>
-    </section>
-    <nav aria-label={t('Start game')}>
-      <div class="options">
-        <button class="gold" onclick={connect} aria-keyshortcuts="J">{t('Join game')}</button>
-        <button onclick={()=>start(true)} aria-keyshortcuts="H">{t('Host game')}</button>
+      <div class="brand">
+        <div class="crest"><Logo/></div>
+        <h1>Wolfghost</h1>
       </div>
-      <button class="plain" onclick={begin} aria-keyshortcuts="P">{t('Practice with bots')}</button>
-    </nav>
+      <nav aria-label={t('Start game')}>
+        <button class="gold" onclick={connect} aria-keyshortcuts="J">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M3 12h13m-5-5 5 5-5 5"/></svg>
+          {t('Join game')}
+        </button>
+        <button onclick={()=>start(true)} aria-keyshortcuts="H">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-8 10 8M5 9v11h14V9m-7 1v7m-3.5-3.5h7"/></svg>
+          {t('Host game')}
+        </button>
+        <button onclick={begin} aria-keyshortcuts="P">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 7V3H9M2 12v3m20-3v3M9 12v1m6-1v1m-5 4h4"/></svg>
+          <span class="full-practice">{t('Practice with bots')}</span>
+          <span class="short-practice">{t('Play with bots')}</span>
+        </button>
+        <button id="settings" aria-keyshortcuts="G" aria-haspopup="dialog" onclick={()=>show('settings')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m5 0h8M3 18h8m5 0h5M3 12h11m5 0h2"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></svg>
+          {t('Settings')}
+        </button>
+        <button id="help" aria-keyshortcuts="K" aria-haspopup="dialog" onclick={()=>show('help')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14M5 9l4 .5M5 13l4 .5M15 9.5l4-.5m-4 4.5 4-.5"/></svg>
+          {t('How to play')}
+        </button>
+      </nav>
+    </section>
+    <div class={{'home-name':true,tall:ui.profile.animal==='Rabbit'||ui.profile.animal==='Deer'}}>
+      <b>{ui.profile.name}</b>
+      <button id="home-profile" aria-haspopup="dialog" title={t('Character')} aria-label={t('Character')} onclick={()=>show('profile')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/>
+        </svg>
+      </button>
+    </div>
   {:else}
     {#if lobby}
       <section id="phase">
         <small id="mode">{s.roster.length} / {count} {t('PLAYERS')}</small>
         <h1 id="title">{t(!s.online?'Practice':ui.hosting?'Lobby':'Waiting for host')}</h1>
         <div class="roster" aria-live="polite">
-          <button id="profile" aria-keyshortcuts="P" onclick={()=>show('profile')}>
+          <button id="profile" title={t('Character')} aria-label={t('Character')+' · '+s.names[s.id]} aria-keyshortcuts="P" onclick={()=>show('profile')}>
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
               <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/>
             </svg>
-            {t('Character')} · {s.names[s.id]}
+            {s.names[s.id]}
           </button>
-          {#if s.online&&!ui.hosting}<span>{s.names[0]} · {t('Host')}</span>{/if}
-          {#if ui.hosting&&invitation.waiting}<span>{t('Waiting room')} · {invitation.waiting}</span>{/if}
+          {#if ui.outside.length}<span>{t('Waiting room')} · {ui.outside.length}</span>{/if}
           {#if s.bots.length}<span>{t('Bots')} × {s.bots.length}</span>{/if}
         </div>
         {#if (ui.hosting||!s.online)&&(error||n>s.roster.length)}
@@ -241,24 +262,10 @@
         </div>
       {/if}
       {#if s.online}
-        <div class="tools">
-          <button id="mic" aria-keyshortcuts="M" class={{live:ui.mic.enabled}} aria-pressed={ui.mic.enabled}
-            disabled={ui.mic.busy&&!ui.settings.pushToTalk}
-            onpointerdown={e=>{
-              if(!ui.settings.pushToTalk||!e.isPrimary||e.button!==0)return
-              e.currentTarget.setPointerCapture(e.pointerId)
-              press(true)
-            }}
-            onlostpointercapture={()=>press(false)}
-            onpointercancel={()=>press(false)}
-            oncontextmenu={e=>{if(ui.settings.pushToTalk)e.preventDefault()}}
-            onclick={()=>{if(!ui.settings.pushToTalk)void toggleMic()}}>
-            {t(!s.allowed?'Muted':ui.mic.enabled?'Mic on':ui.settings.pushToTalk?'Hold to speak':'Mic off')}
-          </button>
-          <button id="chat" aria-keyshortcuts="T" aria-expanded={ui.chatOpen} aria-controls="chat-sidebar" onclick={toggleChat}>{t('Chat')}{ui.unread?' ('+ui.unread+')':''}</button>
-        </div>
+        <Comms {toggleChat}/>
       {/if}
     </footer>
+  {/if}
   {/if}
 </div>
 {#if ui.gesture&&!ui.menu&&ui.settings.cameraView==='First person'}

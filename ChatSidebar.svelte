@@ -7,6 +7,7 @@
   let say:HTMLInputElement
   let text=$state('')
   let s=$derived(ui.view)
+  let allowed=$derived(!!ui.watch||s.allowed)
   let follow=true
   let messages=$derived(ui.messages.map(line=>{
     const message=chatLine(ui.settings.language,line)
@@ -22,7 +23,7 @@
   })
   function send(e:SubmitEvent){
     e.preventDefault()
-    if(!s.allowed||!text.trim())return
+    if(!allowed||!text.trim())return
     follow=true
     chat(text)
     text=''
@@ -33,7 +34,7 @@
 <aside id="chat-sidebar" aria-labelledby="chat-title">
   <div class="top">
     <h2 id="chat-title">{t('Chat')}</h2>
-    <span>{t(s.channel)}</span>
+    <span>{t(ui.watch?(ui.watch.lobby?'Everyone':'Waiting room'):s.channel)}</span>
     <button aria-label={t('Close')} onclick={()=>ui.chatOpen=false}>×</button>
   </div>
   <div id="log" role="log" bind:this={log}
@@ -45,9 +46,9 @@
     {/each}
   </div>
   <form onsubmit={send}>
-    <input id="say" bind:this={say} bind:value={text} maxlength="200" autocomplete="off" disabled={!s.allowed}
-      placeholder={s.allowed?t('Message'):t('Chat paused')} aria-label={t('Message')}/>
-    <button class="gold" disabled={!s.allowed||!text.trim()}>{t('Send')}</button>
+    <input id="say" bind:this={say} bind:value={text} maxlength="200" autocomplete="off" disabled={!allowed}
+      placeholder={allowed?t('Message'):t('Chat paused')} aria-label={t('Message')}/>
+    <button class="gold" disabled={!allowed||!text.trim()}>{t('Send')}</button>
   </form>
 </aside>
 

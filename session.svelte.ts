@@ -1,8 +1,9 @@
-import type {Profile} from './profiles'
+import {pendingSeat,waitingSeat,waitingTable,type WaitingSeat,type WaitingView} from './waiting'
+import {availableProfile,defaultProfile,loadProfile,readProfile,sameName,storeProfile,type Profile} from './profiles'
 import {defaultDurations,setupError,type Setup} from './deck'
 import {Match,count,seats,openRoom,type View} from './match'
 import {normalPeriod,fastestPeriod,type Gesture} from './controls'
-import {posePacket,roomPacket,readMotion} from './poses'
+import {posePacket,roomPacket,spectatorPacket,readMotion} from './poses'
 import {createScene} from './scene'
 import {soundscape} from './sound'
 import {Voice} from './voice'
@@ -17,6 +18,9 @@ type Input={dayAction?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:
 
 let game=new Match()
 const voice=new Voice(),peers=new Map<number,Link>()
+const waiting=new Map<number,{link:Link,profile:WaitingSeat,queued:boolean}>()
+const seatOf=new Map<Link,number>()
+let lastWaiting=''
 let guest:Link|undefined,pending:Link|undefined
 let sounds:ReturnType<typeof soundscape>|undefined
 let scene:ReturnType<typeof createScene>
@@ -29,12 +33,18 @@ const humans=()=>[0,...peers.keys()]
 // retain their own mutable data, including high-frequency pose updates.
 class Interface {
   settings=$state(loadSettings())
+  profile=$state.raw<Profile>(loadProfile()??defaultProfile)
+  profileSaved=$state(true)
   playerVolumes=$state(seats.map(()=>100))
   playerMuted=$state(seats.map(()=>false))
   saved=$state(true)
   menu=$state(true)
   view=$state.raw<View>(game.view(0,[0],false))
   hosting=$state(false)
+  watch=$state.raw<WaitingView|null>(null)
+  follow=$state(-1)
+  front=$state(false)
+  outside=$state.raw<WaitingSeat[]>([])
   settingsTab=$state<'General'|'Sound'|'Player volumes'>('General')
   panel=$state<Panel>(null)
   locked=$state(false)
@@ -112,6 +122,7 @@ export function start(lobby=false){
     const previous=game
     game=new Match()
     game.configure(humans(),setup)
+    if(ui.menu)game.setProfile(0,availableProfile(ui.profile,game.bots.map(i=>game.names[i])))
     if(!ui.menu){
       game.names=[...previous.names]
       game.looks=[...previous.looks]
@@ -122,7 +133,17 @@ export function start(lobby=false){
   }else if(!game.start())return
   publish()
 }
+function remember(profile:Profile){
+  ui.profile=profile
+  ui.profileSaved=storeProfile(profile)
+  closePanel()
+}
 export function saveProfile(profile:Profile){
+  if(ui.menu&&!ui.watch){
+    remember(profile)
+    scene.customize(undefined,profile)
+    return
+  }
   if(ui.view.phase!=='Lobby')return
   submit({profile,token:ui.view.token})
 }
@@ -133,9 +154,48 @@ export function saveSetup(setup:Setup){
   closePanel()
   publish()
 }
+function assign(link:Link,id:number){
+  const old=seatOf.get(link)??pendingSeat
+  voice.move(old,id)
+  seatOf.set(link,id)
+}
+function roomProfile(profile:Profile,except?:number){
+  const names=game.roster.filter(i=>i!==except).map(i=>game.names[i])
+  for(const p of waiting.values())names.push(p.profile.name)
+  return availableProfile(profile,names)
+}
+function takeSeat(id:number){
+  const seat=seats.find(i=>!game.roster.includes(i))
+  if(game.phase!=='Lobby'||seat===undefined)return
+  const person=waiting.get(id)!
+  waiting.delete(id)
+  assign(person.link,seat)
+  peers.set(seat,person.link)
+  game.configure(humans(),game.setup)
+  game.setProfile(seat,roomProfile(person.profile,seat))
+}
+function sitOutside(link:Link,queued:boolean,profile?:Profile,previous?:number){
+  let id=count
+  while(waiting.has(id))id++
+  if(id>=pendingSeat)return false
+  assign(link,id)
+  const choice=roomProfile(profile??waitingSeat(id),previous)
+  waiting.set(id,{link,queued,profile:waitingSeat(id,choice)})
+  return true
+}
 function publish(){
+  if(game.phase==='Lobby')for(const [id,person] of waiting)if(person.queued)takeSeat(id)
   const ids=humans()
   receive(game.view(0,ids,ui.hosting))
+  const outside=Array.from(waiting.values(),p=>p.profile)
+  const table=waitingTable(game)
+  const snapshot=JSON.stringify([table,outside,Array.from(waiting.values(),p=>p.queued)])
+  if(lastWaiting!==snapshot){
+    lastWaiting=snapshot
+    ui.outside=outside
+    for(const [id,p] of waiting)p.link.send({watch:{...table,id,queued:p.queued},outside})
+    for(const link of peers.values())link.send({outside})
+  }
   for(const [id,link] of peers)link.send({view:game.view(id,ids,true)})
 }
 function receive(view:View){
@@ -149,6 +209,7 @@ function receive(view:View){
   const moved=old.roster.join()!==view.roster.join()
   if(ui.menu||moved||view.token!==old.token||view.phase!==old.phase){
     if(ui.menu||view.phase!==old.phase&&(view.phase==='Lobby'||old.phase==='Lobby')){
+      if(!ui.menu&&view.phase==='Lobby')disconnectMic()
       ui.messages=[];ui.unread=0;ui.chatOpen=false
     }
     if(ui.menu||moved||view.phase==='Night'||old.phase==='Night'||old.id!==view.id){
@@ -184,7 +245,7 @@ export function arrows(key:string){
   ui.gesture=signal
   clearTimeout(gestureTimer)
   gestureTimer=window.setTimeout(()=>ui.gesture=null,Math.max(450,period))
-  if(view.online&&view.channel!=='Silent')submit({token:view.token,signal})
+  if(view.online)submit({token:view.token,signal})
 }
 function validSignal(signal?:Signal):signal is Signal{
   return !!signal&&(signal.kind==='nod'||signal.kind==='shake')&&
@@ -230,7 +291,20 @@ export function choose(value:number){
   closePanel()
   submit({vote:value,token:view.token})
 }
+export function changeCircle(){
+  if(!guest)return
+  if(ui.watch)guest.send({queue:!ui.watch.queued})
+  else{
+    if(ui.view.phase!=='Lobby'&&!window.confirm(t('Leaving the table forfeits your seat for this match. Continue?')))return
+    disconnectMic()
+    guest.send({leaveTable:true})
+  }
+}
 export function chat(text:string){
+  if(ui.watch){
+    if(text.trim())guest?.send({chat:text.trim(),lobby:ui.watch.lobby})
+    return
+  }
   if(text.trim())submit({chat:text.trim(),token:ui.view.token})
 }
 function addLine(line:string){
@@ -248,10 +322,11 @@ function handle(i:number,data:Input){
   if(data.mix!==undefined){voice.setMix(i,data.mix);return}
   if(data.token!==game.token)return
   if(data.profile!==undefined){
-    const ok=game.setProfile(i,data.profile)
+    const profile=readProfile(data.profile)
+    const ok=!!profile&&![...waiting.values()].some(p=>sameName(p.profile.name,profile.name))&&game.setProfile(i,profile)
     if(ok)publish()
     if(i===0){
-      if(ok)closePanel()
+      if(ok)remember(profile)
       else ui.error='Name already in use'
     }else peers.get(i)?.send({profileSaved:ok})
     return
@@ -276,6 +351,7 @@ function handle(i:number,data:Input){
   }
   if(validSignal(data.signal)&&(game.alive[i]||game.phase==='Night')){
     const {kind,period}=data.signal
+    for(const {link} of waiting.values())link.send({id:i,signal:{kind,period}})
     if(i!==0&&game.seesMotion(0,i))scene.gesture(i,kind,period)
     for(const [id,peer] of peers)if(id!==i&&game.seesMotion(id,i))peer.send({id,token:game.token,signal:{kind,period}})
   }else if(data.point!=null?game.point(i,data.point,data.token):data.vote!=null&&game.choose(i,data.vote,data.token,humans())){
@@ -283,19 +359,24 @@ function handle(i:number,data:Input){
   }else if(typeof data.chat==='string'&&game.allowed(i)){
     const channel=game.channel(i)
     const line='['+channel+'] '+game.names[i]+': '+data.chat.slice(0,200)
+    if(game.phase==='Lobby')for(const p of waiting.values())p.link.send({line})
     if(game.sameChannel(0,i))addLine(line)
     for(const [id,peer] of peers)if(game.sameChannel(id,i))peer.send({line})
   }
+}
+function audioView(){
+  const watch=ui.watch
+  return watch?{allowed:true,online:true,id:watch.id,token:watch.lobby?0:1,channel:'Everyone' as const}:ui.view
 }
 function syncMic(){
   ui.mic.enabled=!!voice.mic?.enabled
   ui.mic.connected=!!voice.mic
 }
 export function press(down:boolean){
-  if(down&&(!voice.push||!ui.view.online||!ui.view.allowed||ui.panel))return
+  if(down&&(!voice.push||!audioView().online||!audioView().allowed||ui.panel))return
   voice.pressed=down
   if(down&&!voice.mic)void toggleMic()
-  voice.gate(ui.view);syncMic()
+  voice.gate(audioView());syncMic()
 }
 export function limit(enabled:boolean){
   voice.limit=ui.mic.limit=enabled
@@ -304,17 +385,17 @@ export function disconnectMic(){
   voice.stopMic();syncMic()
 }
 export async function toggleMic(){
-  if(!ui.view.online||ui.mic.busy)return
-  if(!ui.view.allowed){show('settings');ui.settingsTab='Sound';return}
+  if(!audioView().online||ui.mic.busy)return
+  if(!audioView().allowed){show('settings');ui.settingsTab='Sound';return}
   ui.mic.busy=true;ui.error=''
   try{
     if(!voice.mic){
-      const id=ui.view.id
+      const id=audioView().id
       voice.muted=voice.push
       await voice.enable(id)
-      if(id!==ui.view.id||!ui.view.online){voice.removeSource(id);voice.stopMic();return}
+      if(id!==audioView().id||!audioView().online){voice.removeSource(id);voice.stopMic();return}
     }else if(!voice.push)voice.muted=!voice.muted
-    voice.gate(ui.view);syncMic()
+    voice.gate(audioView());syncMic()
   }catch{
     press(false)
     show('settings');ui.settingsTab='Sound'
@@ -327,47 +408,128 @@ export function connect(){
   voice.unlock()
   show('connect')
 }
-export function createLink(config:RTCConfiguration,done:(success:boolean)=>void){
+function handleWaiting(id:number,data:{queue?:boolean,chat?:string,lobby?:boolean}){
+  const person=waiting.get(id)!
+  if(typeof data.queue==='boolean'){
+    person.queued=data.queue
+    publish()
+  }else if(typeof data.chat==='string'&&data.lobby===(game.phase==='Lobby')){
+    const line='['+(data.lobby?'Everyone':'Waiting room')+'] '+person.profile.name+': '+data.chat.slice(0,200)
+    for(const p of waiting.values())p.link.send({line})
+    if(data.lobby){
+      addLine(line)
+      for(const peer of peers.values())peer.send({line})
+    }
+  }
+}
+function enterWaiting(watch:WaitingView){
+  if(!ui.watch||watch.lobby!==ui.watch.lobby){
+    disconnectMic()
+    ui.messages=[];ui.unread=0;ui.chatOpen=false
+    ui.gesture=null
+    closePanel()
+    scene.reset()
+  }
+  if(!ui.watch||!watch.table.some(p=>p.id===ui.follow)){
+    ui.follow=-1;ui.front=false
+  }
+  if(!ui.watch||ui.watch.night!==watch.night){
+    yaws.fill(0);pitches.fill(0);speechLevels.fill(0)
+  }
+  ui.watch=watch
+  ui.menu=true
+  // Build the scene locally from the spectator roster, never a participant's private view.
+  const view=game.view(0,[],false)
+  view.id=-1
+  view.phase=watch.night?'Night':'Lobby'
+  view.roster=watch.table.map(p=>p.id)
+  view.visibleMotion=view.roster
+  for(const p of watch.table){
+    view.names[p.id]=p.name
+    view.looks[p.id]={animal:p.animal,color:p.color}
+    view.alive[p.id]=true
+    if(!p.bot)view.humans.push(p.id)
+  }
+  ui.view=view
+  scene.customize(view)
+  voice.gate(audioView());voice.update(null,yaws);syncMic()
+}
+export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,preferWaiting=false){
   if((!ui.hosting&&ui.panel!=='connect')||pending||guest)return
   const host=ui.hosting
-  const id=host?seats.find(i=>!game.roster.includes(i)):0
-  if(id===undefined)return
   let link:Link
   try{
-    link=new Link(config,voice.output(id),s=>voice.source(id,s))
+    link=new Link(config,voice.output(host?pendingSeat:0),s=>{
+      if(!link.closed)voice.source(host?seatOf.get(link)??pendingSeat:0,s)
+    })
   }catch{
-    voice.remove(id);ui.error='This browser could not open WebRTC audio.'
+    voice.remove(host?pendingSeat:0);ui.error='This browser could not open WebRTC audio.'
     return
   }
   pending=link
   link.onopen=()=>{
     if(link!==pending)return link.close()
-    if(host){
-      if(game.phase!=='Lobby'||game.roster.includes(id)||game.roster.length>=count)return link.close()
-      peers.set(id,link);game.configure(humans(),game.setup);pending=undefined;publish();done(true)
-    }
+    if(!host)link.send({enter:true,wait:preferWaiting,profile:ui.profile})
   }
   link.onmessage=raw=>{
-    const data=raw as {profileSaved?:boolean,view?:View,line?:string,id:number,token:number,signal?:Signal}
-    if(host){if(peers.get(id)===link)handle(id,raw as Input)}
+    const data=raw as {enter?:boolean,profile?:unknown,leaveTable?:boolean,wait?:boolean,watch?:WaitingView,outside?:WaitingSeat[],profileSaved?:boolean,view?:View,line?:string,id:number,token:number,signal?:Signal}
+    if(host){
+      if(pending===link&&data.enter===true){
+        const profile=readProfile(data.profile)
+        const free=seats.find(i=>!game.roster.includes(i))
+        if(!data.wait&&game.phase==='Lobby'&&free!==undefined){
+          assign(link,free);peers.set(free,link);game.configure(humans(),game.setup)
+          const choice=profile??{name:game.names[free],...game.looks[free]}
+          game.setProfile(free,roomProfile(choice,free))
+        }else if(!sitOutside(link,!data.wait,profile))return link.close()
+        pending=undefined
+        lastWaiting=''
+        publish();done(true)
+        return
+      }
+      const id=seatOf.get(link)
+      if(id===undefined)return
+      if(id>=count)handleWaiting(id,raw as Input)
+      else if(data.leaveTable===true){
+        if(!sitOutside(link,false,{...game.looks[id],name:game.names[id]},id))return
+        peers.delete(id);game.disconnect(id,humans());publish()
+      }else handle(id,raw as Input)
+      return
+    }
+    if(data.outside){
+      ui.outside=data.outside
+    }
+    if((data.watch||data.view)&&pending===link){
+      guest=link;pending=undefined;done(true);closePanel()
+    }
+    if(guest!==link)return
+    if(data.watch)enterWaiting(data.watch)
     else if(data.view){
-      if(pending===link){guest=link;pending=undefined;done(true);closePanel();applyMix()}
-      if(guest===link)receive(data.view)
-    }else if(guest===link&&ui.panel==='profile'&&typeof data.profileSaved==='boolean'){
-      if(data.profileSaved)closePanel()
+      const changed=ui.menu
+      if(ui.watch){disconnectMic();ui.watch=null;closePanel();scene.reset()}
+      receive(data.view)
+      if(changed)applyMix()
+    }else if(ui.panel==='profile'&&typeof data.profileSaved==='boolean'){
+      if(data.profileSaved)remember({name:ui.view.names[ui.view.id],...ui.view.looks[ui.view.id]})
       else ui.error='Name already in use'
-    }else if(guest===link&&typeof data.line==='string')addLine(data.line)
-    else if(guest===link&&validSignal(data.signal)&&ui.view.token===data.token&&
+    }else if(typeof data.line==='string')addLine(data.line)
+    else if(validSignal(data.signal)&&(ui.watch||ui.view.token===data.token)&&
       ui.view.humans.includes(data.id)&&ui.view.visibleMotion.includes(data.id)){
       scene.gesture(data.id,data.signal.kind,data.signal.period)
     }
   }
   link.onmotion=packet=>{
     if(host){
-      if(peers.get(id)!==link||game.channel(id)==='Silent'||(!game.alive[id]&&game.phase!=='Night'))return
+      const id=seatOf.get(link)
+      if(id===undefined||peers.get(id)!==link||(!game.alive[id]&&game.phase!=='Night'))return
       const pose=readMotion(packet,game.token,2)
       if(pose)decode(pose,id,0)
     }else if(guest===link){
+      if(ui.watch){
+        const frame=readMotion(packet,Number(ui.watch.night),count*2)
+        if(frame)for(const i of ui.view.humans)decode(frame,i,2*i)
+        return
+      }
       const frame=readMotion(packet,ui.view.token,count*3)
       if(!frame)return
       speechLevels.fill(0)
@@ -379,14 +541,17 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void)
     }
   }
   link.onclose=()=>{
+    const id=host?seatOf.get(link)??pendingSeat:0
+    seatOf.delete(link)
     voice.remove(id)
+    if(host&&waiting.delete(id)){publish();return}
     if(host&&peers.get(id)===link){
       peers.delete(id);game.disconnect(id,humans());publish()
     }else if(guest===link){
-      guest=undefined;disconnectMic();voice.remove(ui.view.id)
+      guest=undefined;disconnectMic();ui.watch=null;ui.outside=[]
       ui.playerVolumes.fill(100);ui.playerMuted.fill(false);applyMix()
       game=new Match();ui.view=game.view(0,[0],false)
-      ui.menu=true;scene.reset();scene.customize();show('disconnected')
+      ui.menu=true;scene.reset();scene.customize(undefined,ui.profile);show('disconnected')
     }else if(pending===link){
       pending=undefined;done(false)
     }
@@ -398,6 +563,7 @@ function decode(frame:Uint8Array,i:number,k:number){
   pitches[i]=(frame[k+1]-128)*.68/127
 }
 function tick(){
+  if(ui.watch){voice.update(null,yaws);return}
   if(ui.menu)return
   if(!guest&&game.tick(humans()))publish()
   ui.seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000))
@@ -405,9 +571,13 @@ function tick(){
   if(!state.online)return
   const active=voice.update(guest?null:game,yaws)
   if(guest){
-    if(state.channel!=='Silent'&&(state.phase==='Night'||state.alive[state.id]))
+    if(state.phase==='Night'||state.alive[state.id])
       guest.fast(posePacket(state.token,yaws[state.id],pitches[state.id]))
   }else{
+    if(waiting.size){
+      const frame=spectatorPacket(state.phase==='Night',state.humans,yaws,pitches)
+      for(const {link} of waiting.values())link.fast(frame)
+    }
     // Reuse the speaking byte in each seat's pose for the mic level.
     speechLevels.fill(0)
     for(const i of active){
@@ -422,14 +592,15 @@ function tick(){
 export function initialize(canvas:HTMLCanvasElement){
   try{scene=createScene(canvas,i=>ui.target=i)}
   catch{ui.fatal=true;return}
+  scene.customize(undefined,ui.profile)
   window.addEventListener('pointerdown',enableSounds,true)
   window.addEventListener('keydown',enableSounds,true)
   window.addEventListener('click',buttonSound,true)
   let frame=0,previous=0
   function render(ms:number){
-    if(!ui.menu||ms-previous>=32){
+    if(!ui.menu||ui.watch||ms-previous>=32){
       previous=ms
-      scene.render(ms,ui.view,yaws,pitches,speechLevels,ui.menu,ui.panel==='confirm'?ui.confirmTarget:-1)
+      scene.render(ms,ui.view,yaws,pitches,speechLevels,ui.menu,ui.panel==='confirm'?ui.confirmTarget:-1,ui.watch?ui.follow:null,ui.front)
     }
     frame=requestAnimationFrame(render)
   }

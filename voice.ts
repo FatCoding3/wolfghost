@@ -1,6 +1,8 @@
 import {speakerGain,validMix,type ListenerMix} from './mixer'
+import {roomCanHear,pendingSeat} from './waiting'
 import {bearing} from './controls'
 import {count, type View, type Match} from './match'
+const stride=pendingSeat+1
 type Source={node:AudioNode,meter:AnalyserNode,element?:HTMLAudioElement,level:number}
 export class Voice {
   context?:AudioContext
@@ -91,27 +93,43 @@ export class Voice {
   }
   stopMic(){
     this.pressed=false
+    if(this.mic)this.removeSource(this.self)
     this.mic?.stop();this.mic=undefined;this.micGain=undefined;this.muted=true
-    this.removeSource(this.self)
   }
   removeSource(id:number){
     const src=this.sources.get(id)
     if(src?.element)src.element.srcObject=null
     src?.node.disconnect();this.sources.delete(id)
-    for(const [k,path] of this.paths)if(Math.floor(k/count)===id){path.gain.disconnect();path.pan.disconnect();this.paths.delete(k)}
+    for(const [k,path] of this.paths)if(Math.floor(k/stride)===id){path.gain.disconnect();path.pan.disconnect();this.paths.delete(k)}
+  }
+  // Reassign a live WebRTC link without retaining paths from its former channel.
+  move(id:number,next:number){
+    const source=this.sources.get(id),output=this.outputs.get(id)
+    for(const [key,path] of this.paths){
+      const from=Math.floor(key/stride)
+      if(from!==id&&key%stride!==id)continue
+      this.sources.get(from)?.node.disconnect(path.gain)
+      path.gain.disconnect();path.pan.disconnect();this.paths.delete(key)
+    }
+    this.buses.get(id)?.disconnect();this.buses.delete(id)
+    this.mixes.delete(id)
+    if(id<count)for(const mix of this.mixes.values())mix.players[id]=100
+    this.sources.delete(id);this.outputs.delete(id)
+    if(source)this.sources.set(next,source)
+    if(output)this.outputs.set(next,output)
   }
   remove(id:number){
     this.removeSource(id)
     this.mixes.delete(id)
-    for(const mix of this.mixes.values())mix.players[id]=100
+    if(id<count)for(const mix of this.mixes.values())mix.players[id]=100
     this.outputs.get(id)?.stream.getTracks().forEach(t=>t.stop())
     this.outputs.delete(id)
     this.buses.get(id)?.disconnect();this.buses.delete(id)
     for(const [key,p] of this.paths){
-      if(key%count===id){this.sources.get(Math.floor(key/count))?.node.disconnect(p.gain);p.gain.disconnect();p.pan.disconnect();this.paths.delete(key)}
+      if(key%stride===id){this.sources.get(Math.floor(key/stride))?.node.disconnect(p.gain);p.gain.disconnect();p.pan.disconnect();this.paths.delete(key)}
     }
   }
-  gate(view:View){
+  gate(view:Pick<View,'id'|'allowed'|'token'|'channel'>){
     if(!view.allowed||this.channel!==view.channel)this.pressed=false
     // Do not automatically carry an open private mic into a public conversation.
     if(this.channel!==view.channel && (this.channel==='Pack'||this.channel==='Ghosts'||this.channel==='Lovers'||this.channel==='Interrogation'))this.muted=true
@@ -133,7 +151,7 @@ export class Voice {
       let power=0
       for(const v of this.samples)power+=v*v
       src.level=Math.max(Math.sqrt(power/this.samples.length),src.level*.65)
-      if(!quiet&&src.level>.018&&(!match||match.allowed(i)))active.push(i)
+      if(!quiet&&src.level>.018&&(!match||i>=count||match.allowed(i)))active.push(i)
     }
     if(match&&this.limit)active.sort((a,b)=>this.sources.get(b)!.level-this.sources.get(a)!.level)
     const paths=new Set<number>()
@@ -143,10 +161,10 @@ export class Voice {
       let mixed=0
       const candidates=match&&this.limit?active:this.sources.keys()
       for(const i of candidates){
-        if(i===j||match&&!match.canHear(j,i))continue
-        const level=match?speakerGain(mix,i,match.alive[i],match.alive[j]):1
+        if(i===j||match&&!roomCanHear(match,j,i))continue
+        const level=match&&i<count&&j<count?speakerGain(mix,i,match.alive[i],match.alive[j]):1
         if(!level)continue
-        const key=i*count+j
+        const key=i*stride+j
         paths.add(key)
         let path=this.paths.get(key)
         if(!path){
@@ -159,14 +177,14 @@ export class Voice {
           path.gain.gain.setTargetAtTime(level,ctx.currentTime,.015)
         }
         if(match){
-          const angle=bearing(j,i,match.roster)
-          path.pan.pan.setTargetAtTime(.7*Math.sin(angle-(yaws[j]||0)),ctx.currentTime,.04)
+          const pan=i<count&&j<count ? .7*Math.sin(bearing(j,i,match.roster)-(yaws[j]||0)) : 0
+          path.pan.pan.setTargetAtTime(pan,ctx.currentTime,.04)
           if(this.limit&&++mixed===4)break
         }
       }
     }
     for(const [key,path] of this.paths)if(!paths.has(key)){
-      this.sources.get(Math.floor(key/count))?.node.disconnect(path.gain)
+      this.sources.get(Math.floor(key/stride))?.node.disconnect(path.gain)
       path.gain.disconnect();path.pan.disconnect();this.paths.delete(key)
     }
     return active

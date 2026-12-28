@@ -1,4 +1,3 @@
-import {count} from './match'
 import {normalizeCode} from './room'
 import {ui,createLink} from './session.svelte'
 import type {Link} from './network'
@@ -7,12 +6,13 @@ import {checkRelay,privateIce,turnConfig,RelayError} from './ice'
 // The host socket belongs to the game session, not the invitation dialog.
 export const invitation=$state({
   code:'',status:'input' as 'input'|'opening'|'ready'|'waiting'|'connecting',
-  position:0,reason:'',waiting:0,seating:false
+  position:0,seating:false
 })
 let socket:WebSocket|undefined,request:AbortController|undefined
 let config:RTCConfiguration|undefined,issued=0
 let link:Link|undefined,active='',timeout:number,retries=0
 let queue:string[]=[]
+let preferWaiting=false
 
 export function stopInvitation(){
   request?.abort()
@@ -30,8 +30,7 @@ export function stopInvitation(){
   invitation.seating=false
   invitation.status='input'
   invitation.code=''
-  invitation.position=invitation.waiting=0
-  invitation.reason=''
+  invitation.position=0
 }
 function fail(){
   stopInvitation()
@@ -53,16 +52,15 @@ function finish(id:string,success=false){
   }else if(success)stopInvitation()
   else fail()
 }
-export function updateQueue(reason=ui.view.phase!=='Lobby'?'playing':ui.view.roster.length>=count?'full':''){
+function updateQueue(){
   if(!ui.hosting||!socket)return
-  if(!active&&!reason&&queue.length){
+  if(!active&&queue.length){
     const id=active=queue.shift()!
     timeout=window.setTimeout(()=>finish(id),30000)
     send('start',id,Date.now()-issued>3*3600_000)
   }
   invitation.seating=!!active
-  invitation.waiting=queue.length
-  queue.forEach((id,index)=>send('wait',id,{position:index+1,reason}))
+  queue.forEach((id,index)=>send('wait',id,{position:index+1,reason:''}))
 }
 function startLink(id:string){
   if(!config||link||active!==id)return
@@ -70,7 +68,7 @@ function startLink(id:string){
     invitation.status='connecting'
     timeout=window.setTimeout(()=>finish(id),30000)
   }
-  const game=link=createLink(config,ok=>finish(id,ok))
+  const game=link=createLink(config,ok=>finish(id,ok),preferWaiting)
   if(!game)return finish(id)
   if(ui.hosting)void game.negotiate(data=>send('signal',id,data)).catch(()=>finish(id))
 }
@@ -94,7 +92,6 @@ function message(raw:string){
   }else if(id===active){
     if(type==='wait'&&!ui.hosting){
       invitation.position=data.position
-      invitation.reason=data.reason
     }else if(type==='start'){
       if(data){config=turnConfig(data);issued=Date.now()}
       startLink(id)
@@ -106,9 +103,10 @@ function message(raw:string){
     }
   }
 }
-export async function openInvitation(password:string,input:string,retry=false){
+export async function openInvitation(password:string,input:string,wait=false,retry=false){
   stopInvitation()
   ui.error=''
+  preferWaiting=wait
   if(!retry)retries=0
   const host=ui.hosting
   const action=host?'create':normalizeCode(input)
@@ -141,7 +139,7 @@ export async function openInvitation(password:string,input:string,retry=false){
       if(!host&&e.code===1006&&retries<2){
         stopInvitation()
         invitation.status='opening'
-        timeout=window.setTimeout(()=>void openInvitation('',input,true),1000*++retries)
+        timeout=window.setTimeout(()=>void openInvitation('',input,wait,true),1000*++retries)
       }else fail()
     }
   }catch(error){

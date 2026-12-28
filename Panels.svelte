@@ -1,8 +1,8 @@
 <script lang="ts">
   import {onMount} from 'svelte'
   import {descriptions} from "./deck"
-  import {finished,spare} from './match'
-  import {t,ui,closePanel,start,choose,decideHeal,aimDayAction,useDayAction,point,actionLabel} from './session.svelte'
+  import {spare} from './match'
+  import {t,ui,changeCircle,closePanel,show,choose,decideHeal,aimDayAction,useDayAction,point,actionLabel} from './session.svelte'
   import RoleArt from './RoleArt.svelte'
   import DeckView from './DeckView.svelte'
   import Setup from "./Setup.svelte"
@@ -94,9 +94,12 @@
       </div>
     {/if}
     {#if ui.hosting&&invitation.status==='ready'}
-      <p>{t('Room code')} · <strong>{invitation.code}</strong> · {t('Waiting room')} · {invitation.waiting}</p>
+      <p>{t('Room code')} · <strong>{invitation.code}</strong> · {t('Waiting room')} · {ui.outside.length}</p>
     {/if}
-    {#if ui.hosting&&finished(s.phase)}<button class="gold" onclick={()=>start(true)}>{t('Return to lobby')}</button>{/if}
+    <button aria-keyshortcuts="K" onclick={()=>show('help')}>{t('How to play')}</button>
+    {#if s.online&&!ui.hosting}
+      <button onclick={changeCircle}>{t('Enter waiting room')}</button>
+    {/if}
     <div class="exit">
       {#if ui.hosting}<span>{t('Ending this room disconnects everyone.')}</span>{/if}
       <button class={{danger:s.online}} onclick={()=>location.reload()}>{t(ui.hosting?'End room':s.online?'Leave room':'Main menu')}</button>

@@ -5,7 +5,7 @@ import {cameraBack,defaults,type Settings} from './settings'
 import {translate} from './i18n'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {animals,colors,type Animal} from './profiles'
+import {colors,defaultProfile,type Animal,type Profile} from './profiles'
 import {seats,spare,type View} from './match'
 
 const tau=Math.PI*2
@@ -981,11 +981,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
   renderer.localClippingEnabled=true
   const treePlane=new T.Plane(new T.Vector3(0,0,-1),7.8)
   const environment=landscape(scene,treePlane),spiritGeometry=spiritModel()
-  // Seat zero is the camera. Center the menu lineup on the panda opposite it.
-  const menuLooks=seats.map(color=>({
-    color,animal:animals[(color+animals.length-seats.length/2+animals.indexOf('Panda'))%animals.length]
-  }))
-  const people=menuLooks.map(({animal,color},i)=>avatar(scene,i,spiritGeometry,animal,color))
+  const people=seats.map(i=>avatar(scene,i,spiritGeometry,i===0?defaultProfile.animal:'Fox',i===0?defaultProfile.color:i))
   let prefs:Settings=defaults
   let back=cameraBack[defaults.cameraDistance]
   const focus=new T.Vector3()
@@ -1089,10 +1085,9 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
       }
       motions=seats.map(()=>new Motion())
     },
-    customize(view?:View){
-      const looks=view?.looks??menuLooks
-      for(const i of view?.roster??seats){
-        const {animal,color}=looks[i]
+    customize(view?:View,profile?:Profile){
+      for(const i of view?.roster??[0]){
+        const {animal,color}=view?.looks[i]??profile??defaultProfile
         const old=people[i]
         if(old.animal===animal&&old.color===color)continue
         old.dispose()
@@ -1102,7 +1097,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         layout=undefined
       }
     },
-    render(ms:number,v:View,yaws:number[],pitches:number[],speechLevels:Uint8Array,menu:boolean,preview=-1){
+    render(ms:number,v:View,yaws:number[],pitches:number[],speechLevels:Uint8Array,menu:boolean,preview=-1,follow:number|null=null,showFront=false){
       const dt=Math.min(.06,(ms-prev)*.001),t=ms*.001
       prev=ms
       if(snapped>=0&&!selectable(v,snapped))snapped=-1
@@ -1113,8 +1108,39 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
       }
       const night=v.phase==='Night'
       darkness.value=environment(t,night)
-      yaws[v.id]=wrap(yaw);pitches[v.id]=pitch
-      const ring=menu?seats:v.roster
+      const watching=follow!==null
+      const overview=follow===-1
+      if(menu&&!watching){
+        // Leave the fire at the origin and frame just the editable avatar on its right.
+        layout=undefined
+        const hero=people[0]
+        for(const person of people){
+          person.label.hidden=true
+          person.root.visible=person===hero
+        }
+        const portrait=cam.aspect<=.9
+        const height=portrait?Math.max(6.6,3.85/cam.aspect):Math.max(5.15,7.55/cam.aspect)
+        const depth=height/(2*Math.tan(cam.fov*Math.PI/360))
+        const x=portrait?1.25:Math.min(2.25,height*cam.aspect*.218)
+        const z=portrait?-1.9:-1.25
+        const offset=portrait?.245:.23
+        cam.position.set(x-offset*height*cam.aspect,1.24+height*(portrait?.184:.17),depth+z)
+        cam.rotation.set(-Math.atan(.135*height/depth),0,0)
+        treePlane.normal.set(0,0,-1)
+        hero.root.position.set(x,0,z)
+        hero.root.rotation.y=-.35
+        hero.body.visible=hero.head.visible=true
+        hero.spirit.visible=false
+        hero.head.position.y=1.72+.018*Math.sin(2*t)
+        hero.head.rotation.set(.035*Math.sin(t*1.4),.08+.10*Math.sin(.72*t),.025*Math.sin(t),'YXZ')
+        hero.pose(undefined,dt,true)
+        hero.setSilhouette(false,false)
+        hero.setObstructing(false)
+        renderer.render(scene,cam)
+        return
+      }
+      if(!watching){yaws[v.id]=wrap(yaw);pitches[v.id]=pitch}
+      const ring=v.roster
       if(layout!==ring){
         ring.forEach((id,k)=>{
           const a=k*tau/ring.length
@@ -1123,19 +1149,30 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         })
         layout=ring
       }
-      const seatAngle=ring.indexOf(v.id)*tau/ring.length
-      cam.position.copy(people[v.id].root.position);cam.position.y=1.72
-      const third=prefs.cameraView!=='First person'&&!menu
-      const front=third&&prefs.cameraView==='Front view'
-      const heading=seatAngle+yaw
+      const anchor=watching&&!overview?follow:watching?0:v.id
+      const seatAngle=ring.indexOf(anchor)*tau/ring.length
+      cam.position.copy(people[anchor].root.position);cam.position.y=1.72
+      const third=watching||prefs.cameraView!=='First person'&&!menu
+      const front=watching?!overview&&showFront:third&&prefs.cameraView==='Front view'
+      const human=v.humans.includes(anchor)
+      const look=watching&&!overview?(human?yaws[anchor]:Math.sin(t*.84+anchor*6.8)*.72):yaw
+      const incline=watching&&!overview?(human?pitches[anchor]:Math.sin(t*1.28+anchor)*.095):pitch
+      const heading=seatAngle+look
       const targetBack=cameraBack[prefs.cameraDistance]
       back=third?back+(targetBack-back)*(1-Math.exp(-15*dt)):targetBack
       treePlane.normal.set(Math.sin(heading),0,-Math.cos(heading))
-      if(front){
+      if(overview){
+        const elevation=.56+clamp(pitch,.43)
+        const distance=6.8/Math.sin(Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.min(1,cam.aspect)))
+        const depth=distance*Math.cos(elevation)
+        cam.position.set(-depth*Math.sin(yaw),1.1+distance*Math.sin(elevation),depth*Math.cos(yaw))
+        cam.lookAt(0,1.1,0)
+        if(scene.fog instanceof T.FogExp2)scene.fog.density*=Math.min(.85,10/distance)
+      }else if(front){
         // Follow the avatar's facing direction, leaving nods and shakes
         // independent of the camera so the player can see the gesture.
-        const facing=seatAngle+clamp(wrap(yaw),1.53)
-        const elevation=Math.max(.08,Math.min(.72,.08+pitch+Math.max(0,back-3.5)*.045))
+        const facing=seatAngle+clamp(wrap(look),1.53)
+        const elevation=Math.max(.08,Math.min(.72,.08+incline+Math.max(0,back-3.5)*.045))
         focus.copy(cam.position)
         // Frame the face below the phase banner at close range.
         focus.y=1.42+Math.max(0,cameraBack.Far-back)*.19
@@ -1149,9 +1186,9 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         // Keep the camera on the head's centerline. Raise it just enough
         // for the sight line to clear the hood when looking at a neighbor.
         const dx=Math.sin(heading),dz=-Math.cos(heading)
-        const distance=Math.max(1.95,10*Math.cos(yaw))
+        const distance=Math.max(1.95,10*Math.cos(look))
         const height=Math.max(back*.43,1.1*(1+back/distance))
-        const angle=Math.min(pitch,.38)
+        const angle=Math.min(incline,.38)
         const depth=back*Math.cos(angle)+height*Math.sin(angle)
         focus.copy(cam.position)
         focus.x+=dx*distance*Math.cos(angle)
@@ -1177,7 +1214,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
           body.visible=head.visible=!dead
           label.classList.toggle('ghost',dead)
         }
-        const moving=!menu&&v.visibleMotion.includes(i)
+        const moving=watching||!menu&&v.visibleMotion.includes(i)
         setSilhouette(night,night&&!dead&&!moving)
         const choice=i===v.id&&preview>=0?preview:moving&&!dead?v.actions[i]:undefined
         const vote=v.phase==='Voting'
@@ -1205,12 +1242,12 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         // Use a fixed seat anchor so breathing and ghost bobbing never move the tag.
         point.copy(root.position);point.y=dead?1.76:1.72;point.project(cam)
         const d=Math.hypot((point.x-aimX)*cam.aspect,point.y-aimY)
-        if(Math.abs(point.z)<=1&&Math.abs(point.x)<=1&&Math.abs(point.y)<=1&&d<min&&selectable(v,i)){
+        if(Math.abs(point.z)<=1&&Math.abs(point.x)<=1&&Math.abs(point.y)<=1&&d<min&&!watching&&selectable(v,i)){
           min=d;target=i
         }
         point.copy(root.position);point.y=i===v.id&&!front?2.05:2.56
         point.project(cam)
-        const hidden=!prefs.labels||(front&&i===v.id&&targetBack<cameraBack.Far)||
+        const hidden=!prefs.labels||watching&&i===follow||(front&&i===v.id&&targetBack<cameraBack.Far)||
           Math.abs(point.z)>1||Math.abs(point.x)>1.25||Math.abs(point.y)>1.15
         if(label.hidden!==hidden)label.hidden=hidden
         if(hidden)return
@@ -1230,7 +1267,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         label.classList.toggle('speaking',speaking)
       })
       if(snapped>=0)target=snapped
-      updateSight(cam,people,menu?-1:target)
+      updateSight(cam,people,follow??(menu?-1:target))
       if(target!==last){
         if(last>=0)people[last].label.classList.remove('target')
         if(target>=0)people[target].label.classList.add('target')

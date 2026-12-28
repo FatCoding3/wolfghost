@@ -10,3 +10,29 @@ export function validProfile(p:unknown):p is Profile{
     Number.isInteger(color)&&color>=0&&color<colors.length
 }
 export const sameName=(a:string,b:string)=>a.toLowerCase()===b.toLowerCase()
+
+export const defaultProfile:Profile={name:'No name',animal:'Panda',color:8}
+const profileKey='wolfghost.profile.v1'
+
+// Copy only editable fields from storage and from incoming guest messages.
+export function readProfile(value:unknown):Profile|undefined{
+  if(!validProfile(value))return
+  const {name,animal,color}=value
+  return {name,animal,color}
+}
+export function loadProfile(){
+  try{return readProfile(JSON.parse(localStorage.getItem(profileKey)??'null'))}
+  catch{return undefined}
+}
+export function storeProfile(profile:Profile){
+  try{localStorage.setItem(profileKey,JSON.stringify(profile));return true}
+  catch{return false}
+}
+export function availableProfile(profile:Profile,used:string[]):Profile{
+  let name=profile.name
+  for(let n=2;used.some(other=>sameName(name,other));n++){
+    const suffix=' '+n
+    name=profile.name.slice(0,16-suffix.length).replace(/[\uD800-\uDBFF]$/,'').trimEnd()+suffix
+  }
+  return {name,animal:profile.animal,color:profile.color}
+}
