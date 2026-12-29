@@ -109,7 +109,7 @@
   {#if s.silenced}<div>{t('silencedToday')}</div>{/if}
   {#if s.linkedDeath>=0&&!s.dayEvents.length&&!s.nightEvents.some(e=>e.kind==='heartbreak'&&e.target===s.linkedDeath)}<div><Notice message={'nameDiedOfHeartbreak'} name={s.names[s.linkedDeath]}/></div>{/if}
 </section>
-{#if ui.locked&&ui.settings.cameraView!=='Front view'}<div id="aim" class={{lock:locked}}></div>{/if}
+{#if ui.locked}<div id="aim" class={{lock:locked}}></div>{/if}
 <div id="controls" hidden={ui.panel==='secondaryAction'||ui.panel==='confirm'||ui.panel==='ballot'||ui.panel==='heal'}>
   {#if s.results}<button class="results" onclick={()=>show('results')}>{t('matchResults')}</button>{/if}
   {#if secondary.length}

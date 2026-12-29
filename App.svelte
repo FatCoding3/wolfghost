@@ -7,6 +7,7 @@
   import {cameraSteps,cameraViews} from './settings'
   import MatchCard from './MatchCard.svelte'
   import SkipButton from './SkipButton.svelte'
+  import PointerMarker from './PointerMarker.svelte'
   import ButtonLabel from './ButtonLabel.svelte'
   import Comms from './Comms.svelte'
   import Waiting from './Waiting.svelte'
@@ -53,9 +54,11 @@
   onMount(()=>{
     const dispose=initialize(canvas)
     document.addEventListener('pointerlockchange',lockChanged)
+    document.addEventListener('pointerlockerror',lockFailed)
     canvas.addEventListener('click',retryLook,true)
     return ()=>{
       document.removeEventListener('pointerlockchange',lockChanged)
+      document.removeEventListener('pointerlockerror',lockFailed)
       canvas.removeEventListener('click',retryLook,true)
       release()
       stopInvitation()
@@ -67,15 +70,23 @@
   let revealing=$derived(s.phase==='Reveal')
   let playing=$derived(!ui.menu&&!revealing&&!openRoom(s.phase))
   let canLock=$derived(playing&&!ui.panel&&!ui.chatOpen)
+  let requesting=false
+  let cancelled=false
+  function lockFailed(){
+    requesting=false
+    ui.locked=document.pointerLockElement===canvas
+  }
   function release(){
+    cancelled=true
     if(document.pointerLockElement===canvas)document.exitPointerLock()
   }
   let resumeLook:'start'|'restore'|null=null
   function lockChanged(){
+    requesting=false
     ui.locked=document.pointerLockElement===canvas
     if(ui.locked){
       resumeLook=playing&&!canLock?'restore':null
-      if(!canLock)release()
+      if(cancelled||!canLock)release()
     }else restoreLook()
   }
   // Remember the lock before a modal takes focus. Restore only after it unmounts.
@@ -102,10 +113,12 @@
     lock()
   }
   function lock(){
-    if(!canLock||document.pointerLockElement||!canvas.requestPointerLock)return
+    if(requesting||!canLock||document.pointerLockElement||!canvas.requestPointerLock)return
+    requesting=true
+    cancelled=false
     try{
-      canvas.requestPointerLock()?.catch(()=>{/* Drag remains available if the browser declines. */})
-    }catch{/* Pointer lock can be unavailable in embedded browsers. */}
+      canvas.requestPointerLock()?.catch(lockFailed)
+    }catch{lockFailed()}
   }
   let chatByKey=$state(false)
   function toggleChat(byKey=false){
@@ -120,7 +133,7 @@
     resumeLook=null
     if(ui.chatOpen)ui.chatOpen=false
 
-    if(document.pointerLockElement===canvas)release()
+    if(requesting||ui.locked||document.pointerLockElement===canvas)release()
     else lock()
   }
   let lastZoom=-Infinity
@@ -140,12 +153,17 @@
     }
     if(e.repeat||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return
     if(e.target instanceof HTMLInputElement&&!['checkbox','range'].includes(e.target.type))return
-    if(e.key==='Escape'&&canLock){
+    if(e.key==='Escape'&&playing){
       resumeLook=null
       release()
     }
     if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
     const key=e.key.toUpperCase()
+    if(playing&&(key==='L'||e.code==='KeyL')){
+      e.preventDefault()
+      toggleLook()
+      return
+    }
     if(ui.panel){
       if(!ui.menu&&!ui.watch&&key===panelKeys[ui.panel]){
         e.preventDefault()
@@ -193,7 +211,8 @@
 </script>
 
 <ButtonLabel/>
-<svelte:window onfocus={restoreLook} onwheel={zoom} onkeydown={keydown} onkeyup={e=>{if(e.key.toUpperCase()==='M')press(false)}} onblur={()=>{press(false);release()}}/>
+{#if playing}<PointerMarker/>{/if}
+<svelte:window onfocus={restoreLook} onwheel={zoom} onkeydown={keydown} onkeyup={e=>{if(e.key.toUpperCase()==='M')press(false)}} onblur={()=>{press(false);resumeLook=null;release()}}/>
 <canvas bind:this={canvas} id="scene" aria-label={t('lookAroundTheCampfire')}></canvas>
 <div hidden={ui.panel==='results'} class={{home:ui.menu&&!ui.watch,lobby:!ui.menu&&lobby}}>
   {#if ui.watch}
