@@ -10,7 +10,7 @@ export function inspectionIcon(role:Role|'Undealt'){
     default:return 'notice'
   }
 }
-export type StatusIcon=NightEvent['kind']|ReturnType<typeof inspectionIcon>|'ballot'|'remedy'
+export type StatusIcon=NightEvent['kind']|ReturnType<typeof inspectionIcon>|'ballot'|'remedy'|'couple'
 
 export function actionIcon(role:Role|'Undealt'):StatusIcon{
   switch(role){

@@ -15,6 +15,11 @@ export type HistoryRow={
   secret?:string
 }
 
+export function newPartner(old:View,view:View){
+  if(view.phase==='Night'&&view.nightStep==='Lovers'&&view.day===1&&view.channel==='Lovers'&&
+    (old.phase!=='Night'||old.nightStep!=='Lovers'||old.id!==view.id))return view.partner
+}
+
 export function hunterNotice(old:View,view:View){
   return (view.shotByHunter&&!old.shotByHunter)||(view.hunter>=0&&old.hunter<0&&!old.shotByHunter)
 }
@@ -42,6 +47,8 @@ export function updateHistory(rows:HistoryRow[],old:View,v:View):HistoryRow[]{
   }
   if(v.linkedDeath>=0&&v.linkedDeath!==old.linkedDeath&&!dawn&&!dusk)
     added.push({...now,kind:'heartbreak',text:outcomes.heartbreak.message,name:v.names[v.linkedDeath]})
+  const partner=newPartner(old,v)
+  if(partner)added.push({...now,private:true,kind:'couple',text:'fellInLove',name:v.names[partner.id]})
   if(hunterNotice(old,v))
     added.push({...now,private:true,kind:'shot',text:v.shotByHunter?'youWereShotByAnotherHunter':'yourFinalShot'})
   if(v.detained&&!old.detained)

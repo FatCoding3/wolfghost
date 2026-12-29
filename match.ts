@@ -592,8 +592,13 @@ export class Match {
     if(this.phase==='Hunter shot'){this.shoot(v);return true}
     if(this.phase==='Night')this.pointing.set(i,v)
     else this.pointing.delete(i)
-    if(this.phase==='Night'&&this.nightStep==='Pairing')this.lovers.push(v)
-    else this.recordChoice(i,v)
+    if(this.phase==='Night'&&this.nightStep==='Pairing'){
+      this.lovers.push(v)
+      if(this.lovers.length===2){
+        this.finishTurn()
+        return true
+      }
+    }else this.recordChoice(i,v)
     this.advanceIfReady(humans)
     return true
   }

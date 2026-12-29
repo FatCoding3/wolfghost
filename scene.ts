@@ -843,6 +843,7 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
   const {root,body,arms,head,parts,dispose}=figure(animal,colors[color])
   scene.add(root)
   const label=document.createElement('div');label.className='tag';document.body.append(label)
+  const relations=document.createElement('span')
   const caption=document.createTextNode('')
   const meter=document.createElement('span')
   meter.className='speech-meter'
@@ -857,7 +858,10 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
   const icons=document.createElement('span')
   icons.className='status-icons'
   badges.append(skipBadge,action)
-  label.append(caption,meter,badges,icons)
+  const indicators=document.createElement('span')
+  indicators.className='player-indicators'
+  indicators.append(meter,relations)
+  label.append(indicators,caption,badges,icons)
   const spirit=new T.Mesh(spiritGeometry,spiritMaterial)
   spirit.visible=false
   root.add(spirit)
@@ -892,7 +896,7 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
     for(const part of parts)part.material=surface
     label.style.opacity=blocked?String(faded.opacity):''
   }
-  return {animal,color,dispose,root,head,label,caption,meter,body,spirit,setSilhouette,setObstructing,
+  return {animal,color,dispose,root,head,label,relations,caption,meter,body,spirit,setSilhouette,setObstructing,
     pose:arms.pose,action,skipBadge,icons,get parts(){return spirit.visible?spiritParts:parts}}
 
 }
@@ -1378,7 +1382,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         lastEvents=events
         statuses=nightBadges(events,prisoner)
       }
-      people.forEach(({animal,root,head,label,caption,meter,body,spirit,setSilhouette,pose,action,skipBadge,icons},i)=>{
+      people.forEach(({animal,root,head,label,relations,caption,meter,body,spirit,setSilhouette,pose,action,skipBadge,icons},i)=>{
         const skipText=v.visibleSkips.includes(i)?translate(prefs.language,'Skipped'):''
         if(skipBadge.textContent!==skipText)skipBadge.textContent=skipText
         root.visible=ring.includes(i)&&(third||i!==v.id)
@@ -1446,8 +1450,23 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
             return icon
           }))
         }
-        const text=name+(i===v.id||(dead&&!kinds)?'':v.pack.includes(i)?' ◆':human?' •':'')
-        if(caption.data!==text)caption.data=text
+        const showMarkers=i!==v.id&&(!dead||!!kinds)
+        const wolf=showMarkers&&v.pack.includes(v.id)&&v.pack.includes(i)
+        const lover=showMarkers&&v.couple.includes(i)
+        const relationKey=wolf||lover?prefs.language+(wolf?'w':'')+(lover?'l':''):''
+        if(relations.dataset.key!==relationKey){
+          relations.dataset.key=relationKey
+          relations.replaceChildren()
+          for(const kind of ['wolf','lover'] as const){
+            if(!(kind==='wolf'?wolf:lover))continue
+            const icon=document.createElement('span')
+            icon.className='relation-icon '+kind
+            icon.setAttribute('role','img')
+            icon.setAttribute('aria-label',translate(prefs.language,kind==='wolf'?'Wolf team':'Lovers'))
+            relations.append(icon)
+          }
+        }
+        if(caption.data!==name)caption.data=name
         const status=choice==null?'':vote?translate(prefs.language,choice===spare?'No':'Yes'):
           translate(prefs.language,v.confirmedNominations.includes(i)?'nominateName':'pointingAtName',v.names[choice])
         if(action.textContent!==status)action.textContent=status

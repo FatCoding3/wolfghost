@@ -30,7 +30,7 @@
   })
   let news=$derived.by(()=>{
     if(s.phase==='Discussion'&&s.nightEvents.length)return ''
-    if(pairing)return t(s.role!=='Cupid'?'cupidIsChoosingTheLovers':s.couple.length===0?'chooseTheFirstLover':s.couple.length===1?'chooseTheSecondLover':'pairChosen')
+    if(pairing)return t(s.role!=='Cupid'?'cupidIsChoosingTheLovers':s.couple.length===0?'chooseTheFirstLover':'chooseTheSecondLover')
     if(night&&s.nightStep==='Lovers')return t(s.channel==='Lovers'?'youCanTalkPrivatelyNow':'theLoversAreTalking')
     if(night&&s.role==='Hound'&&s.day===1)return t('houndFirstNight')
     if(s.firstComparison!=null)return t('firstComparisonName',s.names[s.firstComparison])

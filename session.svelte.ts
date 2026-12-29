@@ -1,6 +1,6 @@
 import {ReconnectSeats,graceMs} from './reconnect'
 import {eventSeconds} from './nightEvents'
-import {hunterNotice,updateHistory,type HistoryRow} from './history'
+import {hunterNotice,newPartner,updateHistory,type HistoryRow} from './history'
 import {guestSeat,hostWaitingSeat,pendingSeat,waitingSeat,waitingTable,type WaitingSeat,type WaitingView} from './waiting'
 import {availableProfile,defaultProfile,loadProfile,readProfile,sameName,storeProfile,type Profile} from './profiles'
 import {comparesPair,defaultDurations,setupError,type Setup,type Role} from './deck'
@@ -15,7 +15,7 @@ import {Link} from './network'
 import {translate,roleCard,type TextKey} from './i18n'
 
 
-type Panel='results'|'prediction'|'history'|'hunterNotice'|'report'|'role'|'secondaryAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
+type Panel='results'|'prediction'|'history'|'couple'|'hunterNotice'|'report'|'role'|'partnerRole'|'secondaryAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
 export const panelKeys:Partial<Record<NonNullable<Panel>,string>>={
   history:'J',settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',secondaryAction:'R'
 }
@@ -271,6 +271,9 @@ function receive(view:View){
   if(ui.panel==='ballot'&&(old.token!==view.token||view.choice!=null||!view.targets.includes(view.accused)))closePanel()
   if(ui.panel==='report'&&view.phase!==old.phase)closePanel()
   if(ui.panel==='hunterNotice'&&!view.shotByHunter&&view.hunter<0)closePanel()
+  if(ui.panel==='partnerRole'&&!view.partner)closePanel()
+  if(ui.panel==='couple'&&view.channel!=='Lovers')closePanel()
+  if(newPartner(old,view))show('couple')
   if(hunterNotice(old,view))show('hunterNotice')
   if(view.secret&&view.inspectedNight!==old.inspectedNight)show('prediction')
   // A last-second inspection is shown before the public dawn report.

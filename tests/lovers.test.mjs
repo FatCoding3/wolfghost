@@ -4,6 +4,7 @@ import {Match,finished,openRoom,seats} from '../match.ts'
 import {defaultDurations,emptyDeck} from '../deck.ts'
 import {roleCard,translate} from '../i18n.ts'
 import {startPlaying} from './start-playing.mjs'
+import {newPartner,updateHistory} from '../history.ts'
 
 const ids=seats.slice(0,5)
 const advance=g=>g.tick(ids,Infinity)
@@ -18,9 +19,8 @@ function pair(first,second,otherRoles=['Werewolf','Villager']){
   assert.ok(startPlaying(g))
   g.roles.splice(0,5,...roles)
   assert.ok(g.choose(4,0,g.token))
-  assert.ok(g.choose(4,1,g.token))
   assert.equal(view(g,0).inLoversTeam,false)
-  advance(g)
+  assert.ok(g.choose(4,1,g.token))
   assert.equal(g.nightStep,'Lovers')
   advance(g)
   return g
@@ -128,5 +128,31 @@ test('the private Jester card replaces the exile goal after pairing in both lang
     assert.ok(card.detail.includes(translate(lang,'loversGoal')))
     assert.equal(card.summary,translate(lang,'loversSummary'))
     assert.notEqual(card.summary,roleCard(lang,'Jester').summary)
+  }
+})
+
+test('only the two lovers get a private notice on the first transition, including Cupid when paired',()=>{
+  for(const first of [0,4]){
+    const g=new Match()
+    g.configure(ids,{bots:0,custom:{...emptyDeck(),Cupid:1,Villager:3,Werewolf:1},durations:defaultDurations})
+    assert.ok(startPlaying(g))
+    g.roles.splice(0,5,'Villager','Villager','Villager','Werewolf','Cupid')
+    const token=g.token
+    assert.ok(g.choose(4,first,token))
+    const before=ids.map(i=>view(g,i))
+    assert.ok(g.choose(4,1,token))
+    assert.equal(g.nightStep,'Lovers')
+    assert.notEqual(g.token,token)
+    for(const i of ids){
+      const after=view(g,i)
+      const partner=i===first?1:i===1?first:undefined
+      const rows=updateHistory([],before[i],after)
+      assert.equal(newPartner(before[i],after)?.id,partner)
+      assert.deepEqual(rows,partner==null?[]:[{
+        day:1,night:true,private:true,kind:'couple',text:'fellInLove',name:g.names[partner]
+      }])
+      assert.equal(updateHistory(rows,after,view(g,i)),rows)
+      assert.equal(newPartner(before[i],{...after,day:2}),undefined)
+    }
   }
 })

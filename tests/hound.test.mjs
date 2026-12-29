@@ -20,7 +20,6 @@ function setup(){
   assert.ok(g.choose(9,6,g.token))
   assert.ok(g.choose(9,7,g.token))
   advance(g)
-  advance(g)
   return g
 }
 function nextNight(g){

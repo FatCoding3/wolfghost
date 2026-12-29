@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="144" height="144">
+  <title>Cặp đôi</title>
+  <defs>
+    <linearGradient id="ruby" x2=".25" y2="1">
+      <stop stop-color="#ff6973"/>
+      <stop offset=".42" stop-color="#fa1437"/>
+      <stop offset="1" stop-color="#a00028"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#ffe7b2"/><stop offset=".55" stop-color="#ad8053"/><stop offset="1" stop-color="#ffe7b2"/></linearGradient>
+    <radialGradient id="sky"><stop stop-color="#293f60"/><stop offset="1" stop-color="#0c172b"/></radialGradient>
+    <g id="heart">
+      <path fill="#a20828" stroke="#000" stroke-width="4" paint-order="stroke" stroke-linejoin="round" d="M1 12 7 5 14 4 20 9 26 4 33 5 39 12 37 21 20 37 3 21Z"/>
+      <path fill="#ff4757" d="M1 12 7 5 14 4 20 9 26 4 33 5 39 12 31 18H9Z"/>
+      <path fill="#ffadb0" d="M1 12 7 5 14 4 10 11ZM26 4 33 5 30 11Z"/>
+      <path fill="#fff2df" d="M5 10 8 6 13 5 10 9Z"/>
+      <path fill="#c60030" d="M14 4 20 9 26 4 20 15Z"/>
+      <path fill="#f51636" d="M1 12 10 11 9 19 3 21ZM30 11 39 12 37 21 31 19Z"/>
+      <path fill="#ff6570" d="M3 21 9 19 20 37ZM31 19 37 21 20 37Z"/>
+      <path fill="url(#ruby)" d="M10 11 20 15 30 11 31 19 20 27 9 19Z"/>
+      <path fill="#e80032" d="M9 19 20 27V37Z"/>
+    </g>
+  </defs>
+  <g transform="translate(36 36)">
+    <circle r="35" fill="#091122"/>
+    <circle r="32" fill="url(#sky)" stroke="url(#rim)" stroke-width="2"/>
+    <path fill="#ffdc9d" d="M0-35 4-32 0-29-4-32ZM0 35 4 32 0 29-4 32ZM-35 0-32-4-29 0-32 4ZM35 0 32-4 29 0 32 4Z"/>
+    <use href="#heart" transform="translate(-26 -20) scale(.86)"/>
+    <use href="#heart" transform="translate(-9 -14) scale(.86)"/>
+  </g>
+</svg>

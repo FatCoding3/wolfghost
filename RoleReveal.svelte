@@ -7,18 +7,18 @@
   import RoleNotes from './RoleNotes.svelte'
   import Logo from './Logo.svelte'
 
-  let {role}:{role:Role}=$props()
+  let {role,otherRole,partnerName}:{role:Role,otherRole?:Role,partnerName?:string}=$props()
   let s=$derived(ui.view)
   let waiting=$derived(s.waitingForReady??[])
   let dealing=$derived(s.phase==='Reveal')
   let ready=$derived(!waiting.includes(s.id))
   let name=$derived(t(role))
   let card=$derived(cardText(role,s.inLoversTeam))
-  let side=$derived(team(role,s.partner?.role))
+  let side=$derived(team(role,otherRole))
 </script>
 
 <section class={{reveal:true,dealing,review:!dealing,wolf:side==='Wolf team',solo:side==='Independent'||side==='Lovers team'}}>
-  {#if !dealing}<div class="heading">{t('yourRole')}</div>{/if}
+  {#if !dealing}<div class="heading">{partnerName?t('loverLabel')+' · '+partnerName:t('yourRole')}</div>{/if}
   <div class="layout">
     <div class="stage" aria-hidden="true">
       <div class="flip">
@@ -34,9 +34,9 @@
     <div class="copy">
       {#if dealing}<div class="eyebrow">{t('yourRole')}</div>{/if}
       <h2>{name}</h2>
-      <div class="team">{t(side)} <RoleNature {role} partner={s.partner?.role}/></div>
+      <div class="team">{t(side)} <RoleNature {role} partner={otherRole}/></div>
       <p>{finished(s.phase)?card.summary:card.detail}</p>
-      <div class="notes"><RoleNotes/></div>
+      {#if !partnerName}<div class="notes"><RoleNotes/></div>{/if}
       {#if dealing}
         <button id="ready" class="gold" disabled={ready} onclick={confirmReady}>
           {ready?'✓ '+t('waitingForPlayers'):t('Ready')}

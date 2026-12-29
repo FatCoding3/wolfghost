@@ -17,10 +17,10 @@
   import RoleReveal from './RoleReveal.svelte'
   import Settings from './Settings.svelte'
   import Connection from './Connection.svelte'
-  const titles={results:'matchResults',prediction:'predictionResult',history:'eventHistory',hunterNotice:'Hunter shot',report:'nightReport',role:'yourRole',secondaryAction:'holyWater',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"gameSettings",settings:'Settings',help:'howToPlay',disconnected:'hostDisconnected',connect:'Connect'} as const
+  const titles={couple:'Lovers',results:'matchResults',prediction:'predictionResult',history:'eventHistory',hunterNotice:'Hunter shot',report:'nightReport',role:'yourRole',partnerRole:'loverLabel',secondaryAction:'holyWater',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"gameSettings",settings:'Settings',help:'howToPlay',disconnected:'hostDisconnected',connect:'Connect'} as const
   let panel:HTMLDialogElement
   let s=$derived(ui.view)
-  let mandatory=$derived(ui.panel==='prediction'||ui.panel==='report'||ui.panel==='heal'||s.phase==='Reveal')
+  let mandatory=$derived(ui.panel==='couple'||ui.panel==='prediction'||ui.panel==='report'||ui.panel==='heal'||s.phase==='Reveal')
   function dismiss(e:Event){
     if(mandatory){e.preventDefault();return}
     dismissPanel()
@@ -50,6 +50,11 @@
       <div class="countdown" style:animation-duration={eventSeconds+'s'}></div>
       <button class="gold" onclick={dismiss}>{t('Confirm')}</button>
     </section>
+  {:else if ui.panel==='couple'&&s.partner}
+    <ReportCard heading={t('Cupid')+' · '+t('nightName',String(s.day))}
+      title={t('Lovers')} icons={['couple']} accent="#ff91a5" last next={dismissPanel}>
+      <Notice message="fellInLove" name={s.names[s.partner.id]}/>
+    </ReportCard>
   {:else if ui.panel==='prediction'}
     <ReportCard heading={t(s.role)+' · '+t('nightName',String(s.inspectedNight))}
       title={t(s.role==='Hound'?'trailResult':s.role==='Wolf Mage'?'detectSnoop':'predictionResult')} icons={[inspectionIcon(s.role)]} accent="#fff" last={!s.nightEvents.length} next={finishPrediction}>
@@ -57,8 +62,10 @@
     </ReportCard>
   {:else if ui.panel==='report'}
     <NightReport/>
+  {:else if ui.panel==='partnerRole'&&s.partner&&s.role!=='Undealt'}
+    <RoleReveal role={s.partner.role} otherRole={s.role} partnerName={s.names[s.partner.id]}/>
   {:else if ui.panel==='role'}
-    {#if s.role!=='Undealt'}<RoleReveal role={s.role}/>{/if}
+    {#if s.role!=='Undealt'}<RoleReveal role={s.role} otherRole={s.partner?.role}/>{/if}
   {:else if ui.panel==='secondaryAction'||ui.panel==='confirm'||ui.panel==='ballot'||ui.panel==='heal'}
     {#key s.token}
       <Decision mode={ui.panel}/>
