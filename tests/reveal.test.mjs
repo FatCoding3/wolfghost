@@ -11,6 +11,25 @@ function deal(humans,custom=null){
   return game
 }
 
+test('the deal shuffles seats and cards separately without changing the lobby',t=>{
+  const humans=[0,3,7,10,15]
+  const deck={...emptyDeck(),Werewolf:1,Villager:2,Seer:1,'Serial Killer':1}
+  // Reject the incomplete bucket for five seats, then swap seats 0 and 15.
+  // The second shuffle swaps the Seer with the first Villager.
+  const draws=[0xffffffff,0,3,2,1, 4,1,2,1]
+  t.mock.method(crypto,'getRandomValues',buffer=>{
+    assert.ok(draws.length)
+    buffer[0]=draws.shift()
+    return buffer
+  })
+  const game=deal(humans,deck)
+  assert.equal(draws.length,0)
+  assert.deepEqual(game.roster,humans)
+  assert.deepEqual(game.deck,deck)
+  assert.deepEqual(humans.map(id=>game.view(id,humans,true).role),
+    ['Serial Killer','Seer','Villager','Villager','Werewolf'])
+})
+
 test('the deal is private and untimed until every human is ready',()=>{
   const humans=[0,3,7]
   const g=deal(humans)

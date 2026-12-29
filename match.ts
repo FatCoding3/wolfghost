@@ -10,6 +10,21 @@ export type Phase = 'Lobby'|'Reveal'|'Night'|'Discussion'|'Nomination'|'Voting'|
 // Seat pairs are unordered. Only the host keeps these traces.
 const pairKey=(a:number,b:number)=>Math.min(a,b)*count+Math.max(a,b)
 const pick = (a:number[]) => a[Math.floor(Math.random()*a.length)]
+
+// Fisher–Yates. Reject the incomplete range so every swap is equally likely.
+function shuffle<T>(items:T[]){
+  const random=new Uint32Array(1)
+  const range=2**32
+  for(let size=items.length;size>1;size--){
+    const limit=range-range%size
+    do{crypto.getRandomValues(random)}while(random[0]>=limit)
+    const j=random[0]%size
+    const last=items[size-1]
+    items[size-1]=items[j]
+    items[j]=last
+  }
+}
+
 export function finished(p:Phase){return p==='Wolves win'||p==='Village wins'||p==='Jester wins'||p==='Missionary wins'||p==='Serial Killer wins'||p==='Lovers win'||p==='Draw'}
 export function openRoom(p:Phase){return p==='Lobby'||finished(p)}
 type NightStep='Pairing'|'Lovers'|'Hunt'
@@ -136,11 +151,11 @@ export class Match {
   start(){
     const n=this.roster.length
     if(this.phase!=='Lobby'||!ready(this.setup,n-this.bots.length)||deckError(this.deck,n))return false
-    const bag=[...this.roster]
-    for(const role of cardTypes){
-      for(let i=0;i<this.deck[role];i++)
-        this.roles[bag.splice(Math.floor(Math.random()*bag.length),1)[0]]=role
-    }
+    const players=[...this.roster]
+    const cards=cardTypes.flatMap(role=>Array<Role>(this.deck[role]).fill(role))
+    shuffle(players)
+    shuffle(cards)
+    for(let i=0;i<n;i++)this.roles[players[i]]=cards[i]
     this.waitingForReady=new Set(this.roster.filter(id=>!this.bots.includes(id)))
     this.enter('Reveal','',0)
     this.beginIfReady()
