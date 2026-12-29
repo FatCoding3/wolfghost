@@ -77,6 +77,6 @@ export function announcement(lang:Language,line:string){
   return before+name+after
 }
 export function chatLine(lang:Language,line:string){
-  if(line.startsWith('[Interrogation]: '))return '['+translate(lang,'Interrogation')+'] '+translate(lang,'Officer')+line.slice('[Interrogation]'.length)
-  return line.replace(/^\[(Waiting room|Everyone|Ghosts|Pack|Village|Lovers|Interrogation)\] /,(_,channel:TextKey)=>'['+translate(lang,channel)+'] ')
+  if(line.startsWith('[Interrogation]: '))return translate(lang,'Officer')+line.slice('[Interrogation]'.length)
+  return line.replace(/^\[(Waiting room|Everyone|Ghosts|Pack|Village|Lovers|Interrogation)\] /,'')
 }

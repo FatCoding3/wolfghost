@@ -1,3 +1,4 @@
+import {appendChat,chatStage,type ChatGroup} from './chat'
 import {ReconnectSeats,graceMs} from './reconnect'
 import {eventSeconds} from './nightEvents'
 import {hunterNotice,newPartner,updateHistory,type HistoryRow} from './history'
@@ -70,7 +71,7 @@ class Interface {
   gesture=$state<Signal|null>(null)
   seconds=$state(0)
   history=$state.raw<HistoryRow[]>([])
-  messages=$state.raw<string[]>([])
+  messages=$state<ChatGroup[]>([])
   chatOpen=$state(false)
   unread=$state(0)
   mic=$state({enabled:false,connected:false,limit:false,busy:false})
@@ -252,7 +253,7 @@ function receive(view:View){
   }
   const moved=old.roster.join()!==view.roster.join()
   if(ui.menu||moved||view.token!==old.token||view.phase!==old.phase){
-    if(ui.menu||view.phase!==old.phase&&(view.phase==='Lobby'||old.phase==='Lobby')){
+    if(ui.menu||view.phase!==old.phase&&view.phase==='Lobby'){
       if(!ui.menu&&view.phase==='Lobby')disconnectMic()
       ui.messages=[];ui.unread=0;ui.chatOpen=false
     }
@@ -264,7 +265,6 @@ function receive(view:View){
     if(old.phase==='Reveal'&&view.phase!=='Reveal'&&ui.panel==='role')closePanel()
     speechLevels.fill(0);outgoingLevels.fill(0)
   }
-  if(old.channel!==view.channel)ui.chatOpen=false
   if(ui.panel==='confirm'&&(old.token!==view.token||view.choice!=null||!view.targets.includes(ui.confirmTarget)))closePanel()
   if(ui.panel==='secondaryAction'&&(old.token!==view.token||!secondaryTargets(view).includes(ui.confirmTarget)))closePanel()
   if(ui.panel==='heal'&&(old.token!==view.token||!view.potions?.askHeal))closePanel()
@@ -402,7 +402,7 @@ export function chat(text:string){
   if(text.trim())submit({chat:text.trim(),token:ui.view.token})
 }
 function addLine(line:string){
-  ui.messages=[...ui.messages.slice(-79),line]
+  appendChat(ui.messages,chatStage(ui.view,ui.watch),line)
   if(!ui.chatOpen)ui.unread++
 }
 function submit(data:Input){guest?guest.send(data):handle(0,data)}
@@ -466,7 +466,7 @@ function handle(i:number,data:Input){
   }else if(typeof data.chat==='string'&&game.allowed(i)){
     const line=game.chatMessage(i,data.chat)
     if(game.phase==='Lobby')for(const p of waiting.values())p.link.send({line})
-    if(localWaiting||game.sameChannel(0,i))addLine(line)
+    if(localWaiting?game.phase==='Lobby':game.sameChannel(0,i))addLine(line)
     for(const [id,peer] of peers)if(game.sameChannel(id,i))peer.send({line})
   }
 }
@@ -530,13 +530,13 @@ function waitingChat(profile:WaitingSeat,text:string){
   const lobby=game.phase==='Lobby'
   const line='['+(lobby?'Everyone':'Waiting room')+'] '+profile.name+': '+text.slice(0,200)
   for(const p of waiting.values())p.link.send({line})
-  if(lobby)addLine(line)
+  if(lobby||localWaiting)addLine(line)
   if(lobby)for(const peer of peers.values())peer.send({line})
 }
 function enterWaiting(watch:WaitingView){
   if(!ui.watch||watch.lobby!==ui.watch.lobby){
     disconnectMic()
-    ui.messages=[];ui.unread=0;ui.chatOpen=false
+    if(!ui.watch||watch.lobby){ui.messages=[];ui.unread=0;ui.chatOpen=false}
     ui.gesture=null
     closePanel()
     scene.reset()

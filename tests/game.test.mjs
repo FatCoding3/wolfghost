@@ -120,11 +120,11 @@ test('language is local to each player and chat content stays intact',()=>{
   const view=game.view(0,seats,true)
   assert.equal(translate('vi',view.phase),'Ban đêm')
   assert.equal(translate('en',view.phase),'Night')
-  assert.equal(chatLine('vi','[Lovers] Ash: Hi'),'[Cặp đôi] Ash: Hi')
+  assert.equal(chatLine('vi','[Lovers] Ash: Hi'),'Ash: Hi')
   assert.equal(announcement('en',view.news),view.news)
   const line='[Everyone] Ash: Chào cả làng! [Pack] Werewolf'
-  assert.equal(chatLine('vi',line),'[Tất cả] Ash: Chào cả làng! [Pack] Werewolf')
-  assert.equal(chatLine('en',line),line)
+  assert.equal(chatLine('vi',line),'Ash: Chào cả làng! [Pack] Werewolf')
+  assert.equal(chatLine('en',line),'Ash: Chào cả làng! [Pack] Werewolf')
 })
 
 import {Motion,bearing,nextSeat,selectable} from '../controls.ts'
@@ -1295,8 +1295,8 @@ test('interrogation isolates voice, chat, gestures and actions between distinct 
   const angles=seats.map(()=>1)
   const packet=roomPacket(g,w,g.roster,angles,angles,new Uint8Array(seats.length).fill(190))
   assert.deepEqual([...packet.slice(8+3*o,11+3*o)],[0,0,0])
-  assert.equal(chatLine('vi',g.chatMessage(o,'Hello')),'[Tra khảo] Cảnh sát: Hello')
-  assert.equal(chatLine('en',g.chatMessage(second,'Hi')),'[Interrogation] Officer: Hi')
+  assert.equal(chatLine('vi',g.chatMessage(o,'Hello')),'Cảnh sát: Hello')
+  assert.equal(chatLine('en',g.chatMessage(second,'Hi')),'Officer: Hi')
   assert.equal(g.chatMessage(w,'Hi'),'[Interrogation] '+g.names[w]+': Hi')
   assert.equal(view(second).actions[o],undefined)
   assert.equal(view(a).interrogation,undefined)
