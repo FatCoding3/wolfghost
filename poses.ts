@@ -41,7 +41,7 @@ export function roomPacket(game:Match,viewer:number,humans:number[],yaws:number[
   for(const i of humans){
     if(!game.seesMotion(viewer,i))continue
     const k=header+i*3
-    if(game.alive[i]||game.isNight)writePose(bytes,k,yaws[i],pitches[i])
+    writePose(bytes,k,yaws[i],pitches[i])
     bytes[k+2]=game.canHear(viewer,i)?speechLevels[i]:0
   }
   return bytes

@@ -297,7 +297,6 @@ export function arrows(key:string){
     scene.step(view,key==='ArrowLeft'?-1:1)
     return
   }
-  if(!view.alive[view.id]&&!view.isNight)return
   const kind:Gesture=key==='ArrowUp'?'nod':'shake'
   const period=scene.gesture(view.id,kind)
   const signal={kind,period}
@@ -457,7 +456,7 @@ function handle(i:number,data:Input){
     if(game.setSkip(i,data.skip,data.token,humans()))publishAction(i,data.token)
     return
   }
-  if(validSignal(data.signal)&&(game.alive[i]||game.isNight)){
+  if(validSignal(data.signal)){
     const {kind,period}=data.signal
     for(const {link} of waiting.values())link.send({id:i,signal:{kind,period}})
     if(i!==0&&(localWaiting||game.seesMotion(0,i)))scene.gesture(i,kind,period)
@@ -558,7 +557,7 @@ function enterWaiting(watch:WaitingView){
   for(const p of watch.table){
     view.names[p.id]=p.name
     view.looks[p.id]={animal:p.animal,color:p.color}
-    view.alive[p.id]=true
+    view.alive[p.id]=p.alive
     if(!p.bot)view.humans.push(p.id)
   }
   ui.view=view
@@ -682,7 +681,7 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
   link.onmotion=packet=>{
     if(host){
       const id=seatOf.get(link)
-      if(id===undefined||peers.get(id)!==link||(!game.alive[id]&&!game.isNight))return
+      if(id===undefined||peers.get(id)!==link)return
       const pose=readMotion(packet,game.token,2,motionCursor)
       if(pose)decode(pose,id,0)
     }else if(guest===link){
@@ -778,8 +777,7 @@ function sendMotion(){
   const state=ui.view
   if(!localWaiting&&(ui.menu||!state.online))return
   if(guest){
-    if(state.isNight||state.alive[state.id])
-      guest.fast(posePacket(state.token,yaws[state.id],pitches[state.id]))
+    guest.fast(posePacket(state.token,yaws[state.id],pitches[state.id]))
   }else{
     if(waiting.size){
       const frame=spectatorPacket(game.isNight,state.humans,yaws,pitches)

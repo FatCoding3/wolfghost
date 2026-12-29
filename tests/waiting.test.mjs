@@ -26,10 +26,15 @@ test('spectator roster has stable seat IDs and no secret actions',()=>{
   const visible=waitingTable(game)
   assert.deepEqual(Object.keys(visible).sort(),['lobby','night','table'])
   assert.equal(visible.night,true)
-  for(const p of visible.table)assert.deepEqual(Object.keys(p).sort(),['animal','bot','color','id','name'])
+  for(const p of visible.table)assert.deepEqual(Object.keys(p).sort(),['alive','animal','bot','color','id','name'])
   game.choices.set(0,1)
-  game.alive[3]=false
   game.secrets[0]='private'
+  assert.deepEqual(waitingTable(game),visible)
+  const seat=visible.table[1]
+  game.alive[seat.id]=false
+  const dead=waitingTable(game)
+  assert.deepEqual(dead.table[1],{...seat,alive:false})
+  game.alive[seat.id]=true
   assert.deepEqual(waitingTable(game),visible)
   for(let i=count;i<pendingSeat;i++)assert.equal(validProfile(waitingSeat(i)),true)
 })

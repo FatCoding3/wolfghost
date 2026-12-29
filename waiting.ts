@@ -10,7 +10,7 @@ export function guestSeat(game:Match){
 }
 export type WaitingSeat=Profile & {id:number}
 export type WaitingView={
-  id:number,table:(WaitingSeat & {bot:boolean})[],lobby:boolean,night:boolean,queued:boolean
+  id:number,table:(WaitingSeat & {bot:boolean,alive:boolean})[],lobby:boolean,night:boolean,queued:boolean
 }
 export function waitingSeat(id:number,profile?:Profile):WaitingSeat{
   const animal=animals[(id-count)%animals.length]
@@ -20,7 +20,7 @@ export function waitingSeat(id:number,profile?:Profile):WaitingSeat{
 export function waitingTable(game:Match){
   return {
     lobby:game.phase==='Lobby',night:game.isNight,
-    table:game.roster.map(i=>({id:i,bot:game.bots.includes(i),name:game.names[i],animal:game.looks[i].animal,color:game.looks[i].color}))
+    table:game.roster.map(i=>({id:i,bot:game.bots.includes(i),alive:game.alive[i],name:game.names[i],animal:game.looks[i].animal,color:game.looks[i].color}))
   }
 }
 export function roomCanHear(match:Match,listener:number,speaker:number){

@@ -1,3 +1,4 @@
+import {animateSpirit} from './spiritMotion'
 import {statusIconUrl} from './statusIcons'
 import {nightBadges,outcomes,type NightEvent} from './nightEvents'
 import {winterSky} from './winter'
@@ -140,7 +141,7 @@ function avatarOval(animal:Animal,radius:number){
 const cone=(n=7)=>new T.ConeGeometry(1,1,n)
 const cylinder=(r=1,n=8)=>new T.CylinderGeometry(r,1,1,n)
 const box=()=>new T.BoxGeometry()
-// One shared low-poly spirit mesh. The lower edge flares into six wisps.
+// Shared rest shape for the spirits. The lower edge flares into six wisps.
 function spiritModel(){
   const m=new Model()
   const veil=new T.SphereGeometry(1,24,10)
@@ -862,10 +863,13 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
   indicators.className='player-indicators'
   indicators.append(meter,relations)
   label.append(indicators,caption,badges,icons)
-  const spirit=new T.Mesh(spiritGeometry,spiritMaterial)
+  const spirit=new T.Mesh(spiritGeometry.clone(),spiritMaterial)
+  const positions=spirit.geometry.attributes.position
+  if(positions instanceof T.BufferAttribute)positions.setUsage(T.DynamicDrawUsage)
+  spirit.geometry.boundingSphere=new T.Sphere(new T.Vector3(),1.6)
   spirit.visible=false
   root.add(spirit)
-  const spiritDepth=new T.Mesh(spiritGeometry,depthOnly)
+  const spiritDepth=new T.Mesh(spirit.geometry,depthOnly)
   spiritDepth.renderOrder=-1
   spirit.add(spiritDepth)
   const spiritParts=[spirit]
@@ -896,7 +900,7 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
     for(const part of parts)part.material=surface
     label.style.opacity=blocked?String(faded.opacity):''
   }
-  return {animal,color,dispose,root,head,label,relations,caption,meter,body,spirit,setSilhouette,setObstructing,
+  return {animal,color,dispose(){spirit.geometry.dispose();dispose()},root,head,label,relations,caption,meter,body,spirit,setSilhouette,setObstructing,
     pose:arms.pose,action,skipBadge,icons,get parts(){return spirit.visible?spiritParts:parts}}
 
 }
@@ -1403,16 +1407,13 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         const a=human?yaws[i]:Math.sin(t*.84+i*6.8)*.72
         const b=human?pitches[i]:Math.sin(t*1.28+i)*.095
         const motion=motions[i]
-        const angle=moving?motion.angle(ms):0
-        const nod=motion.kind==='nod'?angle:0
-        const shake=motion.kind==='shake'?angle:0
         if(dead){
-          spirit.position.y=1.76+(moving?.09*Math.sin(t*2+i):0)
-          spirit.rotation.z=moving?.055*Math.sin(t*1.6+i):0
-          spirit.rotation.x=night&&moving?-b+nod:0
-          spirit.rotation.y=!moving?0:night?-clamp(a+shake,1.53):.15*Math.sin(t*.93+i)
+          animateSpirit(spirit,spiritGeometry.attributes.position,moving?motion:null,ms,i,clamp(a,1.53),b)
         }else{
           if(moving){
+            const angle=motion.angle(ms)
+            const nod=motion.kind==='nod'?angle:0
+            const shake=motion.kind==='shake'?angle:0
             rotation.setFromEuler(euler.set(-b+nod,-clamp(a+shake,1.53),-clamp(a*.076,.095),'YXZ'))
             head.quaternion.slerp(rotation,1-Math.exp(-(angle?34:14)*dt))
           }else head.quaternion.identity()

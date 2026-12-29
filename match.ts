@@ -130,7 +130,8 @@ export class Match {
     return this.sameChannel(listener,speaker)||(source==='Village'&&!this.alive[listener])
   }
   seesMotion(viewer:number,actor:number){
-    if(viewer===actor||!this.isNight)return true
+    if(viewer===actor)return true
+    if(!this.isNight)return this.alive[actor]||!this.alive[viewer]
     const group=this.channel(viewer)
     return group!=='Silent'&&this.sameChannel(viewer,actor)
   }

@@ -45,9 +45,12 @@ export class Motion {
     this.lastTap=now
     return this.period
   }
-  angle(now:number){
+  cyclePhase(now:number){
     const phase=(now-this.start)/this.period
-    if(phase<0||phase>=this.cycles)return 0
+    return phase>=0&&phase<this.cycles?phase%1:0
+  }
+  angle(now:number){
+    const phase=this.cyclePhase(now)
     const wave=Math.sin(phase*Math.PI*2)
     return this.kind==='nod'?wave*.37:wave*(Math.PI/3)
   }

@@ -534,7 +534,9 @@ test('night motion is private to active groups, with no shared silent group',()=
   verify(wolf,[wolf,b])
   verify(b,[wolf,b])
   g.enter('Discussion','',300)
-  assert.deepEqual(g.view(a,g.roster,true).visibleMotion,g.roster)
+  verify(a,g.living)
+  verify(medium,g.living)
+  verify(ghost,g.roster)
 })
 test('only confirmed lovers see their partner’s true role, including a wolf mage',()=>{
   const g=cupidGame()
@@ -564,6 +566,15 @@ test('ghosts share a private channel all day and see only their night group in m
   const medium=g.roles.indexOf('Medium')
   g.alive[a]=g.alive[b]=false
   function verify(group){
+    const angles=seats.map(()=>.34)
+    const pose=readMotion(posePacket(g.token,angles[a],angles[a]),g.token,2,{})
+    for(const viewer of [a,b,medium]){
+      const packet=roomPacket(g,viewer,g.roster,angles,angles,new Uint8Array(seats.length))
+      const frame=readMotion(packet,g.token,seats.length*3,{})
+      const visible=viewer!==medium||group.includes(medium)
+      assert.equal(g.seesMotion(viewer,a),visible)
+      assert.deepEqual([...frame.slice(a*3,a*3+2)],visible?[...pose]:[0,0])
+    }
     for(const id of [a,b]){
       const view=g.view(id,g.roster,true)
       assert.equal(view.channel,'Ghosts')
@@ -1304,6 +1315,7 @@ test('a detained Medium cannot speak to ghosts or revive, and ghosts do not bloc
   nextNight(g)
   assert.equal(g.choose(m,ghost,g.token),false)
   assert.equal(g.canHear(ghost,m),false)
+  assert.equal(g.seesMotion(m,ghost),false)
   assert.equal(g.view(ghost,g.roster,true).canSkip,false)
 })
 test('Medium selects only present ghosts, revives at dawn before victory and keeps ghost chat after use',()=>{
