@@ -44,12 +44,12 @@
     {#each messages as message}
       <p><b>{message.sender}</b> {message.body}</p>
     {:else}
-      <div class="empty">{t('No messages yet.')}</div>
+      <div class="empty">{t('noMessagesYet')}</div>
     {/each}
   </div>
   <form onsubmit={send}>
     <input id="say" bind:this={say} bind:value={text} maxlength="200" autocomplete="off" disabled={!allowed}
-      placeholder={allowed?t(byKey?'Press Enter to type':'Message'):t('Chat paused')} onfocus={()=>byKey=false} aria-label={t('Message')}/>
+      placeholder={allowed?t(byKey?'pressEnterToType':'Message'):t('chatPaused')} onfocus={()=>byKey=false} aria-label={t('Message')}/>
     <button class="gold" disabled={!allowed||!text.trim()}>{t('Send')}</button>
   </form>
 </aside>

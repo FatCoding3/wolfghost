@@ -1,11 +1,12 @@
+import {inspectionIcon,type StatusIcon} from './skillIcons.ts'
 import type {View} from './match.ts'
-import type {TextKey} from './i18n.ts'
+import {translate,type TextKey} from './i18n.ts'
 import {outcomes,reportCards,reportMessage,type NightEvent} from './nightEvents.ts'
 
 export type HistoryRow={
   day:number
   night:boolean
-  kind?:NightEvent['kind']
+  kind?:StatusIcon
   kinds?:NightEvent['kind'][]
   role?:NightEvent['role']
   private?:boolean
@@ -34,23 +35,23 @@ export function updateHistory(rows:HistoryRow[],old:View,v:View):HistoryRow[]{
       added.push({day:dawn?v.day:day,night:!!dawn,kind,kinds,role,text:message,causes,name:v.names[target]})
     }
   }
-  if(v.news==='No majority. Nobody was exiled.'&&v.news!==old.news)
-    added.push({day,night:false,text:v.news})
+  if(v.news===translate('en','noMajority')&&v.news!==old.news)
+    added.push({day,night:false,text:'noMajority'})
   if(v.waterResult&&v.waterResult.victim!==old.waterResult?.victim){
     const {wolf,victim}=v.waterResult
-    added.push({...now,text:wolf?'{name} was a wolf and died from holy water.':'{name} threw holy water at the wrong person and died of shame.',name:v.names[victim]})
+    added.push({...now,text:wolf?'holyWaterSuccess':'holyWaterFailure',name:v.names[victim]})
   }
   if(v.linkedDeath>=0&&v.linkedDeath!==old.linkedDeath&&!dawn&&!dusk)
     added.push({...now,kind:'heartbreak',text:outcomes.heartbreak.message,name:v.names[v.linkedDeath]})
   if(hunterNotice(old,v))
-    added.push({...now,private:true,kind:'shot',text:v.shotByHunter?'You were shot by another Hunter.':'Your final shot'})
+    added.push({...now,private:true,kind:'shot',text:v.shotByHunter?'youWereShotByAnotherHunter':'yourFinalShot'})
   if(v.detained&&!old.detained)
-    added.push({...now,private:true,kind:'detained',text:'Detained · Your abilities are blocked.'})
+    added.push({...now,private:true,kind:'detained',text:'detainedYourAbilitiesAreBlocked'})
   if(v.scheduled!=null&&v.scheduled!==old.scheduled)
-    added.push({...now,private:true,kind:'detained',text:'Tonight’s prisoner · {name}',name:v.names[v.scheduled]})
+    added.push({...now,private:true,kind:'detained',text:'scheduledPrisoner',name:v.names[v.scheduled]})
   if(v.secret&&v.inspectedNight!==old.inspectedNight)
-    added.push({day:v.inspectedNight,night:true,private:true,text:'Seer',secret:v.secret})
+    added.push({day:v.inspectedNight,night:true,private:true,kind:inspectionIcon(v.role),text:v.role,secret:v.secret})
   if(v.recruited&&!old.recruited)
-    added.push({day:v.day,night:true,private:true,text:'You have joined a cult.'})
+    added.push({day:v.day,night:true,private:true,text:'youHaveJoinedACult'})
   return added.length?[...added,...rows]:rows
 }

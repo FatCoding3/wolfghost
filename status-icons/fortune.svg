@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="144" height="144">
+  <defs>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#ffe7b2"/><stop offset=".55" stop-color="#ad8053"/><stop offset="1" stop-color="#ffe7b2"/></linearGradient>
+    <radialGradient id="sky"><stop stop-color="#aa3f65"/><stop offset="1" stop-color="#101729"/></radialGradient>
+  </defs>
+  <g transform="translate(36 36)">
+    <circle r="35" fill="#091122"/>
+    <circle r="32" fill="url(#sky)" stroke="url(#rim)" stroke-width="2"/>
+    <path fill="#ffdc9d" d="M0-35 4-32 0-29-4-32ZM0 35 4 32 0 29-4 32ZM-35 0-32-4-29 0-32 4ZM35 0 32-4 29 0 32 4Z"/>
+    <circle cx="-9" cy="-5" r="15" fill="#d48031" stroke="#ffec9c" stroke-width="2.6"/>
+    <path fill="#fff3a9" d="M-9-17L-6-9 2-5-6-2-9 7-12-2-20-5-12-9Z"/>
+    <circle cx="9" cy="6" r="16" fill="#30182e"/>
+    <circle cx="9" cy="6" r="14" fill="#812f55" stroke="url(#rim)" stroke-width="3"/>
+    <path fill="#fff2bd" d="M9-4A10 10 0 1 0 19 8A9 9 0 0 1 9-4Z"/>
+    <path fill="#ffdf81" d="M12-25L14-19 20-17 14-15 12-9 10-15 4-17 10-19ZM-14 11L-12 15-8 17-12 18-14 22-16 18-20 17-16 15Z"/>
+  </g>
+</svg>

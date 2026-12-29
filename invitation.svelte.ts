@@ -34,7 +34,7 @@ export function stopInvitation(){
 }
 function fail(){
   stopInvitation()
-  ui.error=ui.hosting?'Room service unavailable. Try again.':'Could not join. Check the code and try again.'
+  ui.error=ui.hosting?'roomUnavailable':'joinFailed'
 }
 function send(type:string,id:string,data?:unknown){
   if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type,id,data}))
@@ -146,11 +146,11 @@ export async function openInvitation(password:string,input:string,wait=false,ret
     if(request!==controller)return
     stopInvitation()
     const http=error instanceof RelayError?error.status:0
-    ui.error=http===401?'Incorrect group password.':
-      http===404?'Could not join. Check the code and try again.':
-      http===503?'Relay configuration incomplete. Ask the administrator to check the Worker settings.':
-      http===429?'Too many requests. Try again in a minute.':
-      http===502?'TURN credentials unavailable. Ask the administrator to check the TURN key.':
-      'TURN unavailable. Check your network or configure a private relay.'
+    ui.error=http===401?'incorrectGroupPassword':
+      http===404?'joinFailed':
+      http===503?'relayMisconfigured':
+      http===429?'rateLimit':
+      http===502?'turnCredentialsUnavailable':
+      'turnUnavailable'
   }
 }

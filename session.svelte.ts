@@ -1,7 +1,7 @@
 import {hunterNotice,updateHistory,type HistoryRow} from './history'
 import {pendingSeat,waitingSeat,waitingTable,type WaitingSeat,type WaitingView} from './waiting'
 import {availableProfile,defaultProfile,loadProfile,readProfile,sameName,storeProfile,type Profile} from './profiles'
-import {defaultDurations,setupError,type Setup} from './deck'
+import {comparesPair,defaultDurations,setupError,type Setup,type Role} from './deck'
 import {Match,count,seats,openRoom,type View} from './match'
 import {normalPeriod,fastestPeriod,type Gesture} from './controls'
 import {motionHz,posePacket,roomPacket,spectatorPacket,readMotion} from './poses'
@@ -10,15 +10,15 @@ import {soundscape} from './sound'
 import {Voice} from './voice'
 import {loadSettings,saveSettings} from './settings'
 import {Link} from './network'
-import {translate,type TextKey} from './i18n'
+import {translate,roleCard,type TextKey} from './i18n'
 
 
-type Panel='prediction'|'history'|'hunterNotice'|'report'|'role'|'dayAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
+type Panel='prediction'|'history'|'hunterNotice'|'report'|'role'|'secondaryAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
 export const panelKeys:Partial<Record<NonNullable<Panel>,string>>={
-  history:'J',settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',dayAction:'R'
+  history:'J',settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',secondaryAction:'R'
 }
 type Signal={kind:Gesture,period:number}
-type Input={readReport?:boolean,ready?:boolean,dayAction?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:unknown,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}
+type Input={readReport?:boolean,ready?:boolean,dayAction?:number,detect?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:unknown,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}
 
 let game=new Match()
 const voice=new Voice(),peers=new Map<number,Link>()
@@ -37,7 +37,7 @@ const humans=()=>[0,...peers.keys()]
 // retain their own mutable data, including high-frequency pose updates.
 class Interface {
   settings=$state(loadSettings())
-  profile=$state.raw<Profile>(loadProfile()??defaultProfile)
+  profile=$state.raw<Profile>(loadProfile()??{...defaultProfile,name:translate(this.settings.language,'defaultName')})
   profileSaved=$state(true)
   lobbyName?:LobbyName
   playerVolumes=$state(seats.map(()=>100))
@@ -50,7 +50,7 @@ class Interface {
   follow=$state(-1)
   front=$state(false)
   outside=$state.raw<WaitingSeat[]>([])
-  settingsTab=$state<'General'|'Sound'|'Player volumes'|'Room'>('General')
+  settingsTab=$state<'General'|'Sound'|'playerVolumes'|'Room'>('General')
   panel=$state<Panel>(null)
   locked=$state(false)
   target=$state(-1)
@@ -66,13 +66,16 @@ class Interface {
   fatal=$state(false)
 }
 export const ui=new Interface()
+export function cardText(role:Role,inLoversTeam=false){
+  return roleCard(ui.settings.language,role,inLoversTeam)
+}
 export function t(key:TextKey,name?:string){
   return translate(ui.settings.language,key,name)
 }
 export function applySettings(){
   const prefs=$state.snapshot(ui.settings)
   document.documentElement.lang=prefs.language
-  document.title=prefs.language==='vi'?'Wolfghost · Ma sói bên đống lửa':'Wolfghost · The Hollow'
+  document.title=translate(prefs.language,'appTitle')
   ui.saved=saveSettings(prefs)
   if(prefs.pushToTalk!==voice.push){
     voice.push=prefs.pushToTalk
@@ -238,13 +241,13 @@ function receive(view:View){
   }
   if(old.channel!==view.channel)ui.chatOpen=false
   if(ui.panel==='confirm'&&(old.token!==view.token||view.choice!=null||!view.targets.includes(ui.confirmTarget)))closePanel()
-  if(ui.panel==='dayAction'&&(old.token!==view.token||!view.dayTargets.includes(ui.confirmTarget)))closePanel()
+  if(ui.panel==='secondaryAction'&&(old.token!==view.token||!secondaryTargets(view).includes(ui.confirmTarget)))closePanel()
   if(ui.panel==='heal'&&(old.token!==view.token||!view.potions?.askHeal))closePanel()
   if(ui.panel==='ballot'&&(old.token!==view.token||view.choice!=null||!view.targets.includes(view.accused)))closePanel()
   if(ui.panel==='report'&&view.phase!==old.phase)closePanel()
   if(ui.panel==='hunterNotice'&&!view.shotByHunter&&view.hunter<0)closePanel()
   if(hunterNotice(old,view))show('hunterNotice')
-  if(view.role==='Seer'&&view.secret&&view.inspectedNight!==old.inspectedNight)show('prediction')
+  if(view.secret&&view.inspectedNight!==old.inspectedNight)show('prediction')
   // A last-second inspection is shown before the public dawn report.
   if(ui.panel!=='prediction'&&(
     (view.nightEvents.length&&!old.nightEvents.length&&(old.phase==='Night'||old.phase==='Hunter shot'))||
@@ -277,17 +280,24 @@ function validSignal(signal?:Signal):signal is Signal{
   return !!signal&&(signal.kind==='nod'||signal.kind==='shake')&&
     Number.isFinite(signal.period)&&signal.period>=fastestPeriod&&signal.period<=normalPeriod
 }
-export function aimDayAction(){
-  if(ui.menu||(ui.panel&&ui.panel!=='ballot')||!ui.seconds||!ui.view.dayTargets.includes(ui.target))return
-  ui.confirmTarget=ui.target
-  show('dayAction')
+export function secondaryTargets(view:View){
+  return view.mageTargets??view.dayTargets
 }
-export function useDayAction(){
+export function secondaryLabel(view:View):TextKey{
+  return view.role==='Wolf Mage'?'detectSnoop':view.role==='Officer'?'Detention':'holyWater'
+}
+export function aimSecondaryAction(){
+  if(ui.menu||(ui.panel&&ui.panel!=='ballot')||!ui.seconds||!secondaryTargets(ui.view).includes(ui.target))return
+  ui.confirmTarget=ui.target
+  show('secondaryAction')
+}
+export function useSecondaryAction(){
   const target=ui.confirmTarget
   const view=ui.view
-  if(ui.panel!=='dayAction'||!view.dayTargets.includes(target)||!ui.seconds)return
+  if(ui.panel!=='secondaryAction'||!secondaryTargets(view).includes(target)||!ui.seconds)return
   closePanel()
-  submit({dayAction:target,token:view.token})
+  if(view.role==='Wolf Mage')submit({detect:target,token:view.token})
+  else submit({dayAction:target,token:view.token})
 }
 export function decideHeal(save:boolean){
   if(ui.panel!=='heal'||!ui.view.potions?.askHeal||!ui.seconds)return
@@ -316,10 +326,11 @@ export function point(target:number){
 }
 export function actionKey():TextKey{
   const s=ui.view
-  return s.phase==='Nomination'?'Nominate {name}':s.nightStep==='Pairing'?'Pair {name}':
-    s.phase==='Hunter shot'?'Shoot {name}':s.role==='Enchanter'?'Silence {name}':s.role==='Missionary'?'Recruit {name}':
-    s.role==='Officer'?'Execute {name}':s.role==='Medium'?'Revive {name}':
-    s.role==='Serial Killer'?'Kill {name}':s.role==='Witch'?'Poison {name}':s.role==='Seer'?'Inspect {name}':s.role==='Guardian'?'Protect {name}':'Hunt {name}'
+  return s.phase==='Nomination'?'nominateName':s.nightStep==='Pairing'?'pairName':
+    s.phase==='Hunter shot'?'shootName':s.role==='Enchanter'?'silenceName':s.role==='Missionary'?'recruitName':
+    comparesPair(s.role)?(s.firstComparison==null?'firstComparisonName':'secondComparisonName'):
+    s.role==='Officer'?'executeName':s.role==='Medium'?'reviveName':
+    s.role==='Serial Killer'?'killName':s.role==='Witch'?'poisonName':s.role==='Seer'?'inspectName':s.role==='Guardian'?'protectName':'huntName'
 }
 export function choose(value:number){
   const view=ui.view
@@ -334,7 +345,7 @@ export function changeCircle(){
   if(!guest)return
   if(ui.watch)guest.send({queue:!ui.watch.queued})
   else{
-    if(ui.view.phase!=='Lobby'&&!window.confirm(t('Leaving the table forfeits your seat for this match. Continue?')))return
+    if(ui.view.phase!=='Lobby'&&!window.confirm(t('confirmLeaveTable')))return
     disconnectMic()
     guest.send({leaveTable:true})
   }
@@ -374,18 +385,23 @@ function handle(i:number,data:Input){
     if(ok)publish()
     if(i===0){
       if(ok)remember(profile)
-      else ui.error='Name already in use'
+      else ui.error='nameAlreadyInUse'
     }else peers.get(i)?.send({profileSaved:ok})
     return
   }
-  if(data.dayAction!==undefined){
-    if(game.roles[i]==='Officer'){
-      if(game.scheduleDetention(i,data.dayAction,data.token)){
-        const view=game.view(i,humans(),ui.hosting)
-        if(i===0)receive(view)
-        else peers.get(i)?.send({view})
+  if(data.detect!==undefined||data.dayAction!==undefined){
+    if(data.detect!==undefined){
+      if(!game.detectSnoop(i,data.detect,data.token))return
+    }else if(data.dayAction!==undefined){
+      if(game.roles[i]!=='Officer'){
+        if(game.throwWater(i,data.dayAction,data.token,humans()))publish()
+        return
       }
-    }else if(game.throwWater(i,data.dayAction,data.token,humans()))publish()
+      if(!game.scheduleDetention(i,data.dayAction,data.token))return
+    }
+    const view=game.view(i,humans(),ui.hosting)
+    if(i===0)receive(view)
+    else peers.get(i)?.send({view})
     return
   }
   if(data.heal!==undefined){
@@ -446,7 +462,7 @@ export async function toggleMic(){
   }catch{
     press(false)
     show('settings');ui.settingsTab='Sound'
-    ui.error='Microphone unavailable. Check browser permission and use HTTPS or localhost. You can still listen and type.'
+    ui.error='microphoneUnavailable'
   }finally{ui.mic.busy=false}
 }
 
@@ -511,7 +527,7 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
       if(!link.closed)voice.source(host?seatOf.get(link)??pendingSeat:0,s)
     })
   }catch{
-    voice.remove(host?pendingSeat:0);ui.error='This browser could not open WebRTC audio.'
+    voice.remove(host?pendingSeat:0);ui.error='webRtcUnavailable'
     return
   }
   pending=link
@@ -559,7 +575,7 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
       if(changed)applyMix()
     }else if(ui.panel==='profile'&&typeof data.profileSaved==='boolean'){
       if(data.profileSaved)remember({name:ui.view.names[ui.view.id],...ui.view.looks[ui.view.id]})
-      else ui.error='Name already in use'
+      else ui.error='nameAlreadyInUse'
     }else if(typeof data.line==='string')addLine(data.line)
     else if(validSignal(data.signal)&&(ui.watch||ui.view.token===data.token)&&
       ui.view.humans.includes(data.id)&&ui.view.visibleMotion.includes(data.id)){

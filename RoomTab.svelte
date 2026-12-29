@@ -1,9 +1,8 @@
 <script lang="ts">
   import RoleNotes from './RoleNotes.svelte'
-  import {descriptions} from "./deck"
   import RoleArt from './RoleArt.svelte'
   import {invitation} from './invitation.svelte'
-  import {t,ui,changeCircle} from './session.svelte'
+  import {cardText,t,ui,changeCircle} from './session.svelte'
   let s=$derived(ui.view)
 </script>
 
@@ -14,7 +13,7 @@
       <div><RoleArt role={s.role}/></div>
       <div>
         <b>{t(s.role)} · {s.names[s.id]}{!s.alive[s.id]&&s.hunter!==s.id?' · '+t('Ghost'):''}</b>
-        <div>{t(descriptions[s.role])}</div>
+        <div>{cardText(s.role,s.inLoversTeam).summary}</div>
         <RoleNotes/>
       </div>
     </div>
@@ -29,14 +28,14 @@
     </div>
   {/if}
   {#if ui.hosting&&invitation.status==='ready'}
-    <p>{t('Room code')} · <strong>{invitation.code}</strong> · {t('Waiting room')} · {ui.outside.length}</p>
+    <p>{t('roomCode')} · <strong>{invitation.code}</strong> · {t('Waiting room')} · {ui.outside.length}</p>
   {/if}
   {#if s.online&&!ui.hosting}
-    <button onclick={changeCircle}>{t('Enter waiting room')}</button>
+    <button onclick={changeCircle}>{t('enterWaitingRoom')}</button>
   {/if}
   <div class="exit">
-    {#if ui.hosting}<span>{t('Ending this room disconnects everyone.')}</span>{/if}
-    <button class={{danger:s.online}} onclick={()=>location.reload()}>{t(ui.hosting?'End room':s.online?'Leave room':'Main menu')}</button>
+    {#if ui.hosting}<span>{t('endingThisRoomDisconnectsEveryone')}</span>{/if}
+    <button class={{danger:s.online}} onclick={()=>location.reload()}>{t(ui.hosting?'endRoom':s.online?'leaveRoom':'mainMenu')}</button>
   </div>
 </section>
 

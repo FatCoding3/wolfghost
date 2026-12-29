@@ -1,6 +1,7 @@
 <script lang="ts">
-  import {descriptions,team,type Role} from './deck'
-  import {t,ui,closePanel,confirmReady} from './session.svelte'
+  import {finished} from './match'
+  import {team,type Role} from './deck'
+  import {cardText,t,ui,closePanel,confirmReady} from './session.svelte'
   import RoleNature from './RoleNature.svelte'
   import RoleArt from './RoleArt.svelte'
   import RoleNotes from './RoleNotes.svelte'
@@ -12,11 +13,12 @@
   let dealing=$derived(s.phase==='Reveal')
   let ready=$derived(!waiting.includes(s.id))
   let name=$derived(t(role))
-  let side=$derived(team(role))
+  let card=$derived(cardText(role,s.inLoversTeam))
+  let side=$derived(team(role,s.partner?.role))
 </script>
 
-<section class={{reveal:true,dealing,review:!dealing,wolf:side==='Wolf team',solo:side==='Independent'}}>
-  {#if !dealing}<div class="heading">{t('Your role')}</div>{/if}
+<section class={{reveal:true,dealing,review:!dealing,wolf:side==='Wolf team',solo:side==='Independent'||side==='Lovers team'}}>
+  {#if !dealing}<div class="heading">{t('yourRole')}</div>{/if}
   <div class="layout">
     <div class="stage" aria-hidden="true">
       <div class="flip">
@@ -30,23 +32,23 @@
       </div>
     </div>
     <div class="copy">
-      {#if dealing}<div class="eyebrow">{t('Your role')}</div>{/if}
+      {#if dealing}<div class="eyebrow">{t('yourRole')}</div>{/if}
       <h2>{name}</h2>
       <div class="team">{t(side)} <RoleNature {role} partner={s.partner?.role}/></div>
-      <p>{t(descriptions[role])}</p>
+      <p>{finished(s.phase)?card.summary:card.detail}</p>
       <div class="notes"><RoleNotes/></div>
       {#if dealing}
         <button id="ready" class="gold" disabled={ready} onclick={confirmReady}>
-          {ready?'✓ '+t('Waiting for players'):t('Ready')}
+          {ready?'✓ '+t('waitingForPlayers'):t('Ready')}
         </button>
         {#if s.humans.length>1}
           <div class="status" role="status">
-            {t('Ready players')} · {s.humans.length-waiting.length} / {s.humans.length}
+            {t('readyPlayers')} · {s.humans.length-waiting.length} / {s.humans.length}
             {#if ready}<div>{waiting.map(id=>s.names[id]).join(' · ')}</div>{/if}
           </div>
         {/if}
       {:else}
-        <button id="return-game" class="gold" onclick={closePanel}>{t('Back to game')}</button>
+        <button id="return-game" class="gold" onclick={closePanel}>{t('backToGame')}</button>
       {/if}
     </div>
   </div>

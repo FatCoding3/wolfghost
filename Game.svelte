@@ -1,9 +1,10 @@
 <script lang="ts">
-  import {t,ui,start,show,panelKeys,point,aimDayAction,actionKey} from './session.svelte'
+  import {t,ui,start,show,panelKeys,point,aimSecondaryAction,secondaryTargets,secondaryLabel,actionKey} from './session.svelte'
   import {statusIconUrl} from './statusIcons'
   import {tick} from 'svelte'
   import {eventSeconds} from './nightEvents'
   import Notice from './Notice.svelte'
+  import {comparesPair} from './deck'
   import {finished,spare} from './match'
   let s=$derived(ui.view)
   let resultNotice=$state.raw<typeof s.waterResult>()
@@ -29,6 +30,7 @@
       resultBanner.showPopover?.()
     })
   })
+  let secondary=$derived(secondaryTargets(s))
   let done=$derived(finished(s.phase))
   let night=$derived(s.phase==='Night')
   let pairing=$derived(night&&s.nightStep==='Pairing')
@@ -41,21 +43,24 @@
   let enabled=$derived(done?ui.hosting||!s.online:!voting&&s.choice==null&&locked)
   let clock=$derived(Math.floor(ui.seconds/60)+':'+String(ui.seconds%60).padStart(2,'0'))
   let label=$derived.by(()=>{
-    if(done)return t(enabled?'Play again':'Waiting for host')
+    if(done)return t(enabled?'playAgain':'waitingForHost')
     if(!s.alive[s.id]&&s.hunter!==s.id)return ''
     if(voting)return s.choice==null?'':t('Chosen')+' · '+t(s.choice===spare?'No':'Yes')
-    if(s.potions&&!s.potions.poison)return t('Poison used')
+    if(s.potions&&!s.potions.poison)return t('poisonUsed')
     if(s.choice!=null)return ''
     if(!s.targets.length)return ''
-    if(!locked)return t('Aim at a player')
+    if(!locked&&night&&comparesPair(s.role))return t(s.firstComparison==null?'chooseFirstComparison':'chooseSecondComparison')
+    if(!locked)return t('aimAtAPlayer')
     return t(actionKey(),s.names[ui.target])
   })
   let news=$derived.by(()=>{
     if(s.phase==='Discussion'&&s.nightEvents.length)return ''
-    if(pairing)return t(s.role!=='Cupid'?'Cupid is choosing the lovers.':s.couple.length===0?'Choose the first lover.':s.couple.length===1?'Choose the second lover.':'Pair chosen.')
-    if(night&&s.nightStep==='Lovers')return t(s.channel==='Lovers'?'You can talk privately now.':'The lovers are talking.')
+    if(pairing)return t(s.role!=='Cupid'?'cupidIsChoosingTheLovers':s.couple.length===0?'chooseTheFirstLover':s.couple.length===1?'chooseTheSecondLover':'pairChosen')
+    if(night&&s.nightStep==='Lovers')return t(s.channel==='Lovers'?'youCanTalkPrivatelyNow':'theLoversAreTalking')
+    if(night&&s.role==='Hound'&&s.day===1)return t('houndFirstNight')
+    if(s.firstComparison!=null)return t('firstComparisonName',s.names[s.firstComparison])
     if(s.dayEvents.length)return ''
-    if(voting&&s.accused===s.id)return t('The village is voting on you.')
+    if(voting&&s.accused===s.id)return t('theVillageIsVotingOnYou')
     return s.news
   })
   let openedBallot=$state<number>()
@@ -98,12 +103,12 @@
   }
   function rightClick(e:MouseEvent){
     if(ui.locked)e.preventDefault()
-    if(e.button!==2||!s.dayTargets.length||!(e.target instanceof Element))return
+    if(e.button!==2||!secondary.length||!(e.target instanceof Element))return
     if(ui.panel==='ballot'){
       if(!e.target.closest('dialog'))return
     }else if(ui.panel||!e.target.matches('canvas,.water-action'))return
     e.preventDefault()
-    aimDayAction()
+    aimSecondaryAction()
   }
 </script>
 <svelte:window onpointerdown={down} onpointermove={move} onpointercancel={()=>clickStart=undefined}
@@ -111,7 +116,7 @@
   onkeydown={e=>{if(e.key==='Enter'&&!ui.chatOpen&&!e.repeat&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLInputElement)&&!e.isComposing)act()}}/>
 {#if resultNotice}
   <div bind:this={resultBanner} class="result-banner" popover="manual" role="status">
-    <Notice message={resultNotice.wolf?'{name} was a wolf and died from holy water.':'{name} threw holy water at the wrong person and died of shame.'} name={s.names[resultNotice.victim]}/>
+    <Notice message={resultNotice.wolf?'holyWaterSuccess':'holyWaterFailure'} name={s.names[resultNotice.victim]}/>
   </div>
 {/if}
 <section id="phase">
@@ -120,38 +125,44 @@
     {s.alive.filter(Boolean).length} {t('ALIVE')}
   </small>
   <div class="headline">
-    <h1 id="title">{night?s.nightStep==='Hunt'?t('Night {name}',String(s.day)):t(s.nightStep):t(s.phase)}{voting&&s.nominees.length>1?' · '+(s.nominees.indexOf(s.accused)+1)+'/'+s.nominees.length:''}</h1>
+    <h1 id="title">{night?s.nightStep==='Hunt'?t('nightName',String(s.day)):t(s.nightStep):t(s.phase)}{voting&&s.nominees.length>1?' · '+(s.nominees.indexOf(s.accused)+1)+'/'+s.nominees.length:''}</h1>
     {#if s.hunter>=0}<b>{s.names[s.hunter]}</b>{/if}
+    {#if s.phase==='Lovers win'}<b>{s.roster.filter(id=>s.alive[id]).map(id=>s.names[id]).join(' ♥ ')}</b>{/if}
     {#if s.winner>=0}<b>{s.names[s.winner]}</b>{/if}
     {#if !done}<time>{clock}</time>{/if}
   </div>
   {#if night&&s.nightStep==='Lovers'&&s.news&&!s.dayEvents.length}<div><Notice line={s.news}/></div>{/if}
+  {#if done&&s.inLoversTeam&&s.phase!=='Lovers win'&&s.phase!=='Draw'}
+    <div>{t('loversLost')}</div>
+  {/if}
   {#if news}<span id="news"><Notice line={news}/></span>{/if}
-  {#if s.detained}<div class="detained"><img src={statusIconUrl('detained')} alt=""/>{t('Detained · Your abilities are blocked.')}</div>
-  {:else if !night&&!done&&s.scheduled!=null}<div><Notice message={'Tonight’s prisoner · {name}'} name={s.names[s.scheduled]}/></div>{/if}
-  {#if s.silenced}<div>{t('Silenced today')}</div>{/if}
-  {#if s.linkedDeath>=0&&!s.dayEvents.length&&!s.nightEvents.some(e=>e.kind==='heartbreak'&&e.target===s.linkedDeath)}<div><Notice message={'{name} died of heartbreak.'} name={s.names[s.linkedDeath]}/></div>{/if}
+  {#if s.detained}<div class="detained"><img src={statusIconUrl('detained')} alt=""/>{t('detainedYourAbilitiesAreBlocked')}</div>
+  {:else if !night&&!done&&s.scheduled!=null}<div><Notice message={'scheduledPrisoner'} name={s.names[s.scheduled]}/></div>{/if}
+  {#if s.silenced}<div>{t('silencedToday')}</div>{/if}
+  {#if s.linkedDeath>=0&&!s.dayEvents.length&&!s.nightEvents.some(e=>e.kind==='heartbreak'&&e.target===s.linkedDeath)}<div><Notice message={'nameDiedOfHeartbreak'} name={s.names[s.linkedDeath]}/></div>{/if}
 </section>
 {#if ui.locked&&ui.settings.cameraView!=='Front view'}<div id="aim" class={{lock:locked}}></div>{/if}
-<div id="controls" hidden={ui.panel==='dayAction'||ui.panel==='confirm'||ui.panel==='ballot'||ui.panel==='heal'}>
-  {#if s.dayTargets.length}
-    <button class="water-action" aria-keyshortcuts={panelKeys.dayAction} data-mouse={t('Right click')} disabled={!s.dayTargets.includes(ui.target)} onclick={aimDayAction}>
-      {t(s.role==='Officer'?'Detention':'Holy water')}{s.dayTargets.includes(ui.target)?' · '+s.names[ui.target]:''}
+<div id="controls" hidden={ui.panel==='secondaryAction'||ui.panel==='confirm'||ui.panel==='ballot'||ui.panel==='heal'}>
+  {#if secondary.length}
+    <button class="water-action" aria-keyshortcuts={panelKeys.secondaryAction} data-mouse={t('rightClick')} disabled={!secondary.includes(ui.target)} onclick={aimSecondaryAction}>
+      {t(secondaryLabel(s))}{secondary.includes(ui.target)?' · '+s.names[ui.target]:''}
     </button>
   {/if}
   {#if canPoint}
     <div class="point-control">
-      {#if pointing!=null}<div><Notice message={'Pointing at {name}'} name={s.names[pointing]}/></div>{/if}
-      <button id="point" aria-keyshortcuts="E" data-mouse={t('Left click')} disabled={pointTarget<0&&pointing==null}
-        onclick={act}>{pointTarget>=0?t('Point at {name}',s.names[pointTarget]):t(pointing==null?'Point':'Lower hand')}</button>
+      {#if pointing!=null}<div><Notice message={'pointingAtName'} name={s.names[pointing]}/></div>{/if}
+      <button id="point" aria-keyshortcuts="E" data-mouse={t('leftClick')} disabled={pointTarget<0&&pointing==null}
+        onclick={act}>{pointTarget>=0?t('pointAtName',s.names[pointTarget]):t(pointing==null?'Point':'lowerHand')}</button>
     </div>
   {/if}
   {#if canVote}
     <button class="gold" aria-keyshortcuts={panelKeys.ballot} onclick={()=>show('ballot')}>{t('Voting')}</button>
   {:else if enabled}
-    <button id="act" aria-keyshortcuts={done?undefined:panelKeys.confirm} data-mouse={done?undefined:t('Left click')} class="gold" onclick={act}>{label}</button>
+    <button id="act" aria-keyshortcuts={done?undefined:panelKeys.confirm} data-mouse={done?undefined:t('leftClick')} class="gold" onclick={act}>{label}</button>
+  {:else if night&&comparesPair(s.role)&&s.inspectedNight===s.day&&s.secret}
+    <div class="action-status" role="status"><Notice line={s.secret}/></div>
   {:else if !done&&!voting&&s.choice!=null&&s.alive[s.id]&&(!s.potions||s.potions.poison)}
-    <div class="action-status" role="status"><Notice message={s.potions?'Poisoned · {name}':'Chosen · {name}'} name={s.names[s.choice]}/></div>
+    <div class="action-status" role="status"><Notice message={s.potions?'poisonedName':'chosenName'} name={s.names[s.choice]}/></div>
   {:else if label}
     <div class="action-status" role="status">{label}</div>
   {/if}

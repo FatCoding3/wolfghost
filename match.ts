@@ -1,13 +1,16 @@
+import {inspectionResult,translate} from './i18n.ts'
 import {eventSeconds,reportCards,type NightEvent} from './nightEvents.ts'
 import {sameName,validProfile,type Animal} from './profiles.ts'
-import {defaultDurations,emptyDeck,isWolf,seerResult,deckError,plannedSize,ready,recommend,roles as cardTypes, type Role,type Setup} from './deck.ts'
+import {defaultDurations,emptyDeck,isWolf,comparesPair,team,seerResult,deckError,plannedSize,ready,recommend,roles as cardTypes, type Role,type Setup} from './deck.ts'
 export const names = ['Rowan','Ash','Willow','Briar','Sage','Hazel','Flint','Ivy','Ember','Rune','Fern','Atlas','Luna','Pine','Vale','Echo']
 export const seats = names.map((_,i)=>i)
 export const spare=-1
 export const count = seats.length
-export type Phase = 'Lobby'|'Reveal'|'Night'|'Discussion'|'Nomination'|'Voting'|'Village wins'|'Wolves win'|'Jester wins'|'Hunter shot'|'Missionary wins'|'Serial Killer wins'|'Draw'
+export type Phase = 'Lobby'|'Reveal'|'Night'|'Discussion'|'Nomination'|'Voting'|'Village wins'|'Wolves win'|'Jester wins'|'Hunter shot'|'Missionary wins'|'Serial Killer wins'|'Lovers win'|'Draw'
+// Seat pairs are unordered. Only the host keeps these traces.
+const pairKey=(a:number,b:number)=>Math.min(a,b)*count+Math.max(a,b)
 const pick = (a:number[]) => a[Math.floor(Math.random()*a.length)]
-export function finished(p:Phase){return p==='Wolves win'||p==='Village wins'||p==='Jester wins'||p==='Missionary wins'||p==='Serial Killer wins'||p==='Draw'}
+export function finished(p:Phase){return p==='Wolves win'||p==='Village wins'||p==='Jester wins'||p==='Missionary wins'||p==='Serial Killer wins'||p==='Lovers win'||p==='Draw'}
 export function openRoom(p:Phase){return p==='Lobby'||finished(p)}
 type NightStep='Pairing'|'Lovers'|'Hunt'
 export type Channel='Interrogation'|'Everyone'|'Ghosts'|'Pack'|'Lovers'|'Silent'|'Village'
@@ -39,6 +42,10 @@ export class Match {
   roles:Role[]=seats.map(()=>'Villager')
   alive=seats.map(()=>true)
   secrets=seats.map(()=>'')
+  private traces=new Set<number>()
+  private previousTraces=new Set<number>()
+  private lastTrail=new Map<number,number>()
+  private firstComparison=new Map<number,number>()
   private inspectedNight=seats.map(()=>-1)
   protectedLastNight=new Map<number,number>()
   private healing=new Map<number,boolean>()
@@ -74,7 +81,7 @@ export class Match {
   pointing=new Map<number,number>()
   private skips=new Set<number>()
   private waitingForReady=new Set<number>()
-  news='Invite friends to the lobby.'
+  news=translate('en','inviteFriendsToTheLobby')
   deadline=0
   token=Date.now()
   // A final shot has its own controls, but stays in the period of death.
@@ -154,6 +161,11 @@ export class Match {
   private night(step:NightStep,news=''){
     this.nightStep=step
     this.enter('Night',news,this.setup.durations[step])
+    // Sharing a private channel leaves a trace even if nobody speaks.
+    for(const a of this.roster){
+      if(this.channel(a)==='Silent')continue
+      for(const b of this.roster)if(a<b&&this.sameChannel(a,b))this.traces.add(pairKey(a,b))
+    }
   }
   private nightTurns(news=''){
     // Resolve overlaps at dusk, before the private Lovers turn. Interrogation
@@ -189,6 +201,7 @@ export class Match {
   }
   private beforeHunt(news=''){
     for(const [id,target] of this.scheduled){
+      this.traces.add(pairKey(id,target))
       this.prisoners.set(id,target)
       this.officers.set(target,id)
       this.arrests.set(id,{day:this.day,target,used:(this.arrests.get(id)?.used??0)+1})
@@ -246,6 +259,9 @@ export class Match {
         this.prisoners.delete(officer)
         this.officers.delete(prisoner)
       }
+    }
+    for(const [actor,target] of this.firstComparison){
+      if(!this.alive[actor]||!this.alive[target])this.firstComparison.delete(actor)
     }
     for(const [i,target] of this.choices){
       if(!this.alive[i]||(target!==spare&&!this.alive[target]&&!this.targets(i).includes(target)))this.choices.delete(i)
@@ -312,11 +328,17 @@ export class Match {
       return
     }
     if(next==='Discussion')this.enter(next,news,this.setup.durations.Discussion)
-    else{this.day++;this.nightTurns(news)}
+    else{
+      this.previousTraces=this.traces
+      this.traces=new Set()
+      this.day++
+      this.nightTurns(news)
+    }
   }
   private shoot(target?:number){
-    this.hunters.shift()
+    const hunter=this.hunters.shift()!
     if(target!=null){
+      if(this.isNight)this.traces.add(pairKey(hunter,target))
       this.eliminate(target)
       if(this.hunters.includes(target))this.shotHunters.add(target)
       if(!this.interrupted){
@@ -325,36 +347,50 @@ export class Match {
         if(this.linkedDeath>=0&&!events.some(e=>e.kind==='heartbreak'&&e.target===this.linkedDeath))
           events.push({kind:'heartbreak',target:this.linkedDeath})
       }
-      this.news=this.names[target]+' was shot.'
+      this.news=translate('en','nameWasShot',this.names[target])
     }
     this.resolveDeaths(this.afterShots,this.news)
   }
+  private inLoversTeam(id:number){
+    // Cupid can still lose a tentative target during pairing.
+    if(this.phase==='Night'&&this.nightStep==='Pairing')return false
+    return team(this.roles[id],this.loverRole(id))==='Lovers team'
+  }
   private checkWinner(){
     const living=this.living
-    if(!living.length){
+    // Lovers keep their abilities, but only outsiders can win through their original roles.
+    const outsiders=living.filter(id=>!this.inLoversTeam(id))
+    const bothAlive=living.length-outsiders.length===2
+    if(bothAlive&&living.length===2){
+      this.enter('Lovers win',this.news,0)
+      return true
+    }
+    // Detention or revival can leave one lover alive without the other.
+    if(!outsiders.length){
       this.enter('Draw',this.news,0)
       return true
     }
-    for(const id of living){
+    for(const id of outsiders){
       if(this.roles[id]==='Missionary'&&living.every(j=>j===id||this.recruits.get(id)?.has(j))){
         this.winner=id
         this.enter('Missionary wins',this.news,0)
         return true
       }
     }
-    const killer=living.find(i=>this.roles[i]==='Serial Killer')
+    const killer=outsiders.find(i=>this.roles[i]==='Serial Killer')
     if(killer!=null){
       if(living.length>1)return false
       this.winner=killer
       this.enter('Serial Killer wins',this.news,0)
       return true
     }
-    const wolves=living.filter(i=>this.wolf(i)).length
-    if(wolves&&wolves*2<living.length)return false
+    const wolves=outsiders.filter(i=>this.wolf(i)).length
+    if(wolves?wolves*2<living.length:bothAlive)return false
     this.enter(wolves?'Wolves win':'Village wins',this.news,0)
     return true
   }
   enter(p:Phase,news:string,seconds:number){
+    this.firstComparison.clear()
     this.skips.clear()
     this.readers.clear()
     if(p!=='Hunter shot')this.shotHunters.clear()
@@ -444,7 +480,8 @@ export class Match {
         if(this.roles[i]==='Medium')return !this.spentRevive.has(i)
         if(this.witchTurn(i))return !this.spentPoison.has(i)
         // A disconnected target can clear the choice after the result was seen.
-        if(this.roles[i]==='Seer')return this.inspectedNight[i]!==this.day
+        if(this.roles[i]==='Hound'&&this.day===1)return false
+        if(this.roles[i]==='Seer'||comparesPair(this.roles[i]))return this.inspectedNight[i]!==this.day
         return this.wolf(i)||['Guardian','Enchanter','Missionary','Serial Killer'].includes(this.roles[i])
       default:return false
     }
@@ -453,6 +490,13 @@ export class Match {
     if(!this.eligible(i))return []
     if(this.phase==='Voting')return [this.accused]
     if(this.phase==='Night'&&this.nightStep==='Hunt'){
+      if(comparesPair(this.roles[i])){
+        const first=this.firstComparison.get(i)
+        const blocked=this.inspectedNight[i]===this.day-1?this.lastTrail.get(i):undefined
+        const players=this.living.filter(j=>j!==i)
+        const valid=(a:number,b:number)=>a!==b&&pairKey(a,b)!==blocked
+        return players.filter(j=>first==null?players.some(k=>valid(j,k)):valid(first,j))
+      }
       if(this.roles[i]==='Medium')return this.roster.filter(j=>!this.alive[j]&&!this.absent.has(j))
       if(this.roles[i]==='Officer')return [this.prisoners.get(i)!]
     }
@@ -474,12 +518,54 @@ export class Match {
     this.pointing.set(i,target)
     return true
   }
+  private mageTargets(id:number){
+    if(this.roles[id]!=='Wolf Mage'||this.phase!=='Night'||this.nightStep!=='Hunt'||
+       !this.alive[id]||this.officers.has(id)||this.inspectedNight[id]===this.day)return []
+    return this.living.filter(target=>target!==id)
+  }
+  // A private check never changes the pack's pointing gesture or bite vote.
+  detectSnoop(id:number,target:number,token:number){
+    if(token!==this.token||Date.now()>=this.deadline||!this.mageTargets(id).includes(target))return false
+    this.recordDetection(id,target)
+    return true
+  }
+  private recordDetection(id:number,target:number){
+    this.traces.add(pairKey(id,target))
+    const snoop=['Seer','Fortune Teller','Hound'].includes(this.roles[target])
+    this.secrets[id]=inspectionResult(this.names[target],snoop?'snoopFound':'snoopAbsent')
+    this.inspectedNight[id]=this.day
+  }
+  private loverRole(id:number){
+    if(!this.lovers.includes(id))return
+    const other=this.lovers.find(j=>j!==id)
+    return other==null?undefined:this.roles[other]
+  }
   private recordChoice(i:number,target:number){
+    if(this.phase==='Night'&&comparesPair(this.roles[i])){
+      const first=this.firstComparison.get(i)
+      if(first==null){
+        this.firstComparison.set(i,target)
+        return
+      }
+      this.firstComparison.delete(i)
+      this.traces.add(pairKey(i,first))
+      const names=this.names[first]+' & '+this.names[target]
+      if(this.roles[i]==='Hound'){
+        const pair=pairKey(first,target)
+        this.lastTrail.set(i,pair)
+        this.secrets[i]=inspectionResult(names,this.previousTraces.has(pair)?'trailFound':'noTrail')
+      }else{
+        const side=team(this.roles[first],this.loverRole(first))
+        const same=side!=='Independent'&&side===team(this.roles[target],this.loverRole(target))
+        this.secrets[i]=inspectionResult(names,same?'sameTeam':'differentTeams')
+      }
+      this.inspectedNight[i]=this.day
+    }
     this.choices.set(i,target)
+    if(this.phase==='Night'&&!this.wolf(i))this.traces.add(pairKey(i,target))
     if(this.phase==='Night'&&this.nightStep==='Hunt'&&this.roles[i]==='Seer'){
-      const partner=this.lovers.includes(target)?this.lovers.find(id=>id!==target):undefined
-      const result=seerResult(this.roles[target],partner==null?undefined:this.roles[partner])
-      this.secrets[i]=this.names[target]+' · '+result
+      const result=seerResult(this.roles[target],this.loverRole(target))
+      this.secrets[i]=inspectionResult(this.names[target],result)
       this.inspectedNight[i]=this.day
     }
   }
@@ -518,9 +604,11 @@ export class Match {
       dayEvents:this.phase==='Night'||finished(this.phase)?this.dayEvents:[],
       nightEvents:this.daytime()||finished(this.phase)||
         (shooting&&!this.isNight)?this.nightEvents:[],
+      mageTargets:this.roles[i]==='Wolf Mage'&&this.phase==='Night'?this.mageTargets(i):undefined,
       dayTargets:this.dayTargets(i),scheduled:this.scheduled.get(i),waterResult:this.waterResult,
       revived:shooting?[]:[...this.revived],interrogation:this.partner(i),detained:this.officers.has(i),
       arrestsLeft:this.roles[i]==='Officer'&&this.phase!=='Lobby'&&this.alive[i]?2-(this.arrests.get(i)?.used??0):undefined,
+      inLoversTeam:this.inLoversTeam(i),
       silenced:this.isSilenced(i),hunter:myShot?i:-1,shotByHunter,winner:this.winner,
       recruits:[...this.recruits.get(i)??[]].filter(j=>this.alive[j]),
       recruited:[...this.recruits.values()].some(group=>group.has(i)),
@@ -529,7 +617,7 @@ export class Match {
       roster:this.roster,bots:this.bots,setup:this.setup,deck:this.deck,phase:this.phase,day:this.day,news:shooting?'':this.news,alive:[...this.alive],humans,online,
       accused:this.accused,remaining:this.deadline?Math.max(0,this.deadline-Date.now()):0,token:this.token,
       potions:this.witchTurn(i)?{askHeal:!this.spentHeal.has(i)&&!this.healing.has(i),poison:!this.spentPoison.has(i)}:undefined,
-      role:this.phase==='Lobby'?'Undealt' as const:this.roles[i],secret:this.secrets[i],inspectedNight:this.inspectedNight[i],
+      role:this.phase==='Lobby'?'Undealt' as const:this.roles[i],firstComparison:this.firstComparison.get(i),secret:this.secrets[i],inspectedNight:this.inspectedNight[i],
       pack:this.phase!=='Lobby'&&(this.wolf(i)||finished(this.phase))?seats.filter(j=>this.wolf(j)):[],
       allowed:this.allowed(i),channel:this.channel(i),choice:this.choices.get(i),targets:this.targets(i)}
   }
@@ -538,6 +626,8 @@ export class Match {
     while(this.lovers.length<2&&candidates.length){
       this.lovers.push(candidates.splice(Math.floor(Math.random()*candidates.length),1)[0])
     }
+    const cupid=this.living.find(id=>this.roles[id]==='Cupid')
+    if(cupid!=null)for(const target of this.lovers)this.traces.add(pairKey(cupid,target))
     this.nightTurns()
   }
   private huntTarget(list:number[]){
@@ -566,7 +656,10 @@ export class Match {
     }
     const prey=this.huntTarget(votes)
     const attacks={bite:new Set<number>(),stab:new Set<number>(),poison:new Set<number>(),execution:new Set<number>()}
-    if(prey!=null)attacks.bite.add(prey)
+    if(prey!=null){
+      attacks.bite.add(prey)
+      for(const id of this.living)if(this.channel(id)==='Pack')this.traces.add(pairKey(id,prey))
+    }
     for(const [id,target] of this.choices){
       if(this.roles[id]==='Witch'){
         this.spentPoison.add(id)
@@ -586,7 +679,9 @@ export class Match {
         if(kind!=='execution'){
           const immune=this.officers.has(target)||(kind==='bite'&&this.roles[target]==='Serial Killer')
           if(!immune&&!protectedPlayers.has(target)&&healers.length){
-            this.spentHeal.add(healers.shift()!)
+            const healer=healers.shift()!
+            this.spentHeal.add(healer)
+            this.traces.add(pairKey(healer,target))
             protectedPlayers.add(target)
           }
           if(immune||protectedPlayers.has(target)){
@@ -611,15 +706,15 @@ export class Match {
     for(const target of this.silenced)if(this.alive[target])this.nightEvents.push({kind:'silence',target})
     if(!this.nightEvents.length)this.nightEvents.push({kind:'quiet',target:-1})
     const names=[...victims].filter(i=>i!==this.linkedDeath).map(i=>this.names[i])
-    const news=!names.length?'Nobody died last night.':otherAttack?
-      'Deaths last night · '+names.join(', '):names[0]+' was taken by the pack.'
+    const news=!names.length?translate('en','nobodyDiedLastNight'):otherAttack?
+      translate('en','deathsLastNightName',names.join(', ')):translate('en','nameWasTakenByThePack',names[0])
     this.resolveDeaths('Discussion',news)
   }
   private nextBallot(){
     const index=this.nominees.indexOf(this.accused)
     this.accused=this.nominees.slice(index+1).find(i=>this.alive[i])??-1
     if(this.accused!==-1){
-      this.enter('Voting','Exile '+this.names[this.accused]+' or let them stay?',this.setup.durations.Voting)
+      this.enter('Voting',translate('en','exileNameOrLetThemStay',this.names[this.accused]),this.setup.durations.Voting)
       return
     }
     this.verdict()
@@ -636,14 +731,14 @@ export class Match {
     }
     const best=Math.max(0,...scores.values())
     const leaders=[...scores.keys()].filter(id=>scores.get(id)===best)
-    let news='No majority. Nobody was exiled.'
+    let news=translate('en','noMajority')
     if(leaders.length===1&&best>this.living.length/2){
       const id=leaders[0]
       this.eliminate(id)
       this.dayEvents.push({kind:'hanged',target:id,role:this.roles[id]})
       if(this.linkedDeath>=0)this.dayEvents.push({kind:'heartbreak',target:this.linkedDeath})
-      news=this.names[id]+' was exiled · '+this.roles[id]
-      if(this.roles[id]==='Jester'){
+      news=translate('en','nameWasExiledRole',this.names[id],this.roles[id])
+      if(this.roles[id]==='Jester'&&!this.inLoversTeam(id)){
         this.enter('Jester wins',news,0)
         return
       }
@@ -662,6 +757,10 @@ export class Match {
         if(!this.spentHeal.has(i)&&Math.random()<.5)this.healing.set(i,true)
         if(Math.random()>=.25)continue
       }
+      if(this.roles[i]==='Wolf Mage'){
+        const suspects=this.mageTargets(i).filter(j=>!this.wolf(j))
+        if(suspects.length)this.recordDetection(i,pick(suspects))
+      }
       if(this.choices.has(i)||!this.eligible(i))continue
       if(this.phase==='Night'&&this.roles[i]==='Officer'&&this.nightStep==='Hunt'&&Math.random()>=.25)continue
       if(this.phase==='Voting'){
@@ -671,7 +770,10 @@ export class Match {
       }
       const candidates=this.targets(i).filter(j=>j!==i)
       const options=this.wolf(i)?candidates.filter(j=>!this.wolf(j)):candidates
-      if(options.length)this.recordChoice(i,pick(options))
+      if(options.length){
+        this.recordChoice(i,pick(options))
+        if(this.firstComparison.has(i))this.recordChoice(i,pick(this.targets(i)))
+      }
     }
   }
   tick(_humans:number[],now=Date.now()){
@@ -708,7 +810,7 @@ export class Match {
     this.botChoices()
     switch(this.phase){
       case 'Night':this.dawn();break
-      case 'Discussion':this.enter('Nomination','Nominate a suspect.',this.setup.durations.Nomination);break
+      case 'Discussion':this.enter('Nomination',translate('en','nominateASuspect'),this.setup.durations.Nomination);break
       case 'Nomination':
         this.nominees=this.living.filter(i=>[...this.choices.values()].includes(i))
         this.nextBallot()

@@ -2,7 +2,7 @@
   import {ui,t,press,toggleMic} from './session.svelte'
   let {toggleChat}:{toggleChat:()=>void}=$props()
   const allowed=$derived(!!ui.watch||ui.view.allowed)
-  const mic=$derived(t(!allowed?'Muted':ui.mic.enabled?'Mic on':ui.settings.pushToTalk?'Hold to speak':'Mic off'))
+  const mic=$derived(t(!allowed?'Muted':ui.mic.enabled?'micOn':ui.settings.pushToTalk?'holdToSpeak':'micOff'))
   const chat=$derived(t('Chat')+(ui.unread?' ('+ui.unread+')':''))
 </script>
   <button id="mic" aria-label={mic} aria-keyshortcuts="M" class={{live:ui.mic.enabled}} aria-pressed={ui.mic.enabled}

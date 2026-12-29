@@ -12,7 +12,7 @@
 </script>
 
 <button id="role" class={{ghost}} aria-haspopup="dialog" onclick={()=>show('role')}
-  title={t('View your role')} aria-label={t('View your role')+' · '+name}>
+  title={t('viewYourRole')} aria-label={t('viewYourRole')+' · '+name}>
   <RoleArt {role}/>
   <span class={{long:name.length>10}}>{name}</span>
   {#if !ghost&&hasInfo}

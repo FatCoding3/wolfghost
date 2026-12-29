@@ -12,13 +12,13 @@
         <input type="range" aria-label={ui.view.names[id]} min="0" max="100" step="5"
           disabled={ui.playerMuted[id]} bind:value={ui.playerVolumes[id]}/>
       </label>
-      <button aria-pressed={ui.playerMuted[id]} aria-label={t('Mute {name}',ui.view.names[id])}
+      <button aria-pressed={ui.playerMuted[id]} aria-label={t('muteName',ui.view.names[id])}
         onclick={()=>ui.playerMuted[id]=!ui.playerMuted[id]}>
         {t(ui.playerMuted[id]?'Unmute':'Mute')}
       </button>
     </div>
   {:else}
-    <p class="note">{t('Individual controls appear when other players connect.')}</p>
+    <p class="note">{t('playerControlsHint')}</p>
   {/each}
 </div>
 

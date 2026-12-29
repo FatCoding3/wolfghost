@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="144" height="144">
+  <defs>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#ffe7b2"/><stop offset=".55" stop-color="#ad8053"/><stop offset="1" stop-color="#ffe7b2"/></linearGradient>
+    <radialGradient id="sky"><stop stop-color="#157769"/><stop offset="1" stop-color="#101729"/></radialGradient>
+  </defs>
+  <g transform="translate(36 36)">
+    <circle r="35" fill="#091122"/>
+    <circle r="32" fill="url(#sky)" stroke="url(#rim)" stroke-width="2"/>
+    <path fill="#ffdc9d" d="M0-35 4-32 0-29-4-32ZM0 35 4 32 0 29-4 32ZM-35 0-32-4-29 0-32 4ZM35 0 32-4 29 0 32 4Z"/>
+    <g fill="#99ffdf" stroke="#d6fff4" stroke-width="1">
+      <ellipse cx="-7" cy="-14" rx="5.4" ry="8.5" transform="rotate(-9 -7 -14)"/>
+      <ellipse cx="7" cy="-14" rx="5.4" ry="8.5" transform="rotate(9 7 -14)"/>
+      <ellipse cx="-19" cy="-3" rx="4.6" ry="7" transform="rotate(-24 -19 -3)"/>
+      <ellipse cx="19" cy="-3" rx="4.6" ry="7" transform="rotate(24 19 -3)"/>
+    </g>
+    <path fill="#ffdc90" d="M0-3C7-3 9 3 15 10S16 24 7 21Q0 18-7 21C-16 24-21 17-15 10S-7-3 0-3Z"/>
+    <path fill="#145454" d="M0 1L3 8 9 10 3 12 0 18-3 12-9 10-3 8Z"/>
+  </g>
+</svg>

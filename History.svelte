@@ -5,29 +5,26 @@
 </script>
 
 <section class="history">
-  <h2>{t('Event history')}</h2>
+  <h2>{t('eventHistory')}</h2>
   <ol>
     {#each ui.history as row}
       <li>
-        <span class={{period:true,night:row.night}}>{t(row.night?'Night {name}':'Day {name}',String(row.day))}</span>
+        <span class={{period:true,night:row.night}}>{t(row.night?'nightName':'dayName',String(row.day))}</span>
         {#if row.kinds && row.kinds.length>1}
           <span class="icons">
             {#each row.kinds as kind}<img src={statusIconUrl(kind)} alt=""/>{/each}
           </span>
-        {:else if row.kind}
-          <img src={statusIconUrl(row.kind)} alt=""/>
         {:else}
-          <span class="mark" aria-hidden="true">◆</span>
+          <img src={statusIconUrl(row.kind??'notice')} alt={row.secret?t(row.text):''}/>
         {/if}
         <div>
-          {#if row.private}<small>{t('Only you')}</small>{/if}
           {#if row.secret}<Notice line={row.secret}/>
           {:else}<Notice message={row.text} name={row.name} causes={row.causes}/>{/if}
           {#if row.role}<strong> · {t(row.role)}</strong>{/if}
         </div>
       </li>
     {:else}
-      <li class="empty">{t('No events yet.')}</li>
+      <li class="empty">{t('noEventsYet')}</li>
     {/each}
   </ol>
 </section>
@@ -41,12 +38,10 @@
   img{width:100%}
   .icons{display:grid;justify-items:center;gap:2px}
   .icons img{width:24px}
-  .period,.mark,.empty{text-align:center}
+  .period,.empty{text-align:center}
   .period{font-size:12px;font-weight:650;border-radius:8px;padding:4px 0;background:#543f2d;color:#ffe1ab}
   .night{color:#c2dcff;background:#253f67}
-  .mark{color:#ffda9d}
   strong{color:#b9cee9;font-weight:500}
-  small{display:block;color:#95ebdc;font-size:11px;font-weight:bold}
   .empty{display:block;color:#c8d5e8;padding:30px 0}
   @media(max-width:480px){li{grid-template-columns:56px 30px 1fr;gap:7px;padding:10px 0;font-size:13px}}
 </style>

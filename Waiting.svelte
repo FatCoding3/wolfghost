@@ -15,15 +15,15 @@
         {/each}
       </select>
       {#if ui.follow>=0}
-        <button id="flip" aria-label={t(ui.front?'Rear view':'Front view')} aria-keyshortcuts="C" onclick={()=>ui.front=!ui.front}>
+        <button id="flip" aria-label={t(ui.front?'rearView':'Front view')} aria-keyshortcuts="C" onclick={()=>ui.front=!ui.front}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-2-3m0 6v-6h6"/></svg>
-          <span>{t(ui.front?'Rear view':'Front view')}</span>
+          <span>{t(ui.front?'rearView':'Front view')}</span>
         </button>
       {/if}
     </div>
     <div>
-      <button id="switch-circle" class={{gold:!watch.queued}} onclick={changeCircle}>{t(watch.queued?'Cancel queue':watch.lobby?'Join the table':'Join next match')}</button>
-      <button id="leave" class="danger" aria-label={t('Leave room')} onclick={()=>location.reload()}>
+      <button id="switch-circle" class={{gold:!watch.queued}} onclick={changeCircle}>{t(watch.queued?'cancelQueue':watch.lobby?'joinTheTable':'joinNextMatch')}</button>
+      <button id="leave" class="danger" aria-label={t('leaveRoom')} onclick={()=>location.reload()}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/></svg>
       </button>
     </div>
@@ -31,7 +31,7 @@
   <footer>
     <div id="identity">
       <b>{self?.name}</b>
-      <span role="status">{t(watch.lobby?'Shared chat':'Waiting room only')}</span>
+      <span role="status">{t(watch.lobby?'sharedChat':'waitingRoomOnly')}</span>
     </div>
     <div class="tools"><Comms {toggleChat}/></div>
   </footer>

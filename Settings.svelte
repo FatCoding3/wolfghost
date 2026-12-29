@@ -5,18 +5,18 @@
   import PlayerVolumes from './PlayerVolumes.svelte'
   import RoomTab from './RoomTab.svelte'
   const prefs=ui.settings
-  const baseTabs=['General','Sound','Player volumes'] as const
+  const baseTabs=['General','Sound','playerVolumes'] as const
   const tabs=$derived(ui.menu||ui.watch?baseTabs:[...baseTabs,'Room'] as const)
   let s=$derived(ui.view)
   const playback=[
-    ['master','Master volume'],['music','Background music'],['ambience','Ambience'],
-    ['effects','Game effects'],['interfaceVolume','Interface sounds']
+    ['master','masterVolume'],['music','backgroundMusic'],['ambience','Ambience'],
+    ['effects','gameEffects'],['interfaceVolume','interfaceSounds']
   ] as const
   const voices=[
-    ['volume','Voice playback'],['micVolume','Microphone volume']
+    ['volume','voicePlayback'],['micVolume','microphoneVolume']
   ] as const
   const asGhost=[
-    ['livingVolume','Living voices'],['ghostVolume','Ghost voices']
+    ['livingVolume','livingVoices'],['ghostVolume','ghostVoices']
   ] as const
   function reset(){
     Object.assign(prefs,defaults,{language:prefs.language})
@@ -47,14 +47,14 @@
           {/each}
         </div>
         {#if prefs.cameraView!=='First person'}
-          <h4>{t('Camera distance')}</h4>
+          <h4>{t('cameraDistance')}</h4>
           <div class="choice">
             {#each cameraSteps as step}
-              <button class="choice-toggle" aria-pressed={prefs.cameraDistance===step} onclick={()=>prefs.cameraDistance=step}>{t(step==='Medium'?'Mid-distance':step)}</button>
+              <button class="choice-toggle" aria-pressed={prefs.cameraDistance===step} onclick={()=>prefs.cameraDistance=step}>{t(step==='Medium'?'midDistance':step)}</button>
             {/each}
           </div>
         {/if}
-        <label class="sensitivity">{t('Look sensitivity')} <output>{prefs.sensitivity}%</output>
+        <label class="sensitivity">{t('lookSensitivity')} <output>{prefs.sensitivity}%</output>
           <input type="range" min="25" max="200" step="5" bind:value={prefs.sensitivity}/>
         </label>
       </section>
@@ -62,51 +62,51 @@
         <section class="box">
           <label>{t('Language')}
             <select bind:value={prefs.language}>
-              <option value="en" lang="en">English</option>
-              <option value="vi" lang="vi">Tiếng Việt</option>
+              <option value="en" lang="en">{t('english')}</option>
+              <option value="vi" lang="vi">{t('vietnamese')}</option>
             </select>
           </label>
         </section>
         <section class="box">
           <h3>{t('Controls')}</h3>
-          <label>{t('Start matches with mouse look on')}<input type="checkbox" bind:checked={prefs.mouseLook}/></label>
-          <label>{t('Invert vertical look')}<input type="checkbox" bind:checked={prefs.invertY}/></label>
+          <label>{t('startMatchesWithMouseLookOn')}<input type="checkbox" bind:checked={prefs.mouseLook}/></label>
+          <label>{t('invertVerticalLook')}<input type="checkbox" bind:checked={prefs.invertY}/></label>
         </section>
         <section class="box">
           <h3>{t('Display')}</h3>
-          <label>{t('Show player names')}<input type="checkbox" bind:checked={prefs.labels}/></label>
-          <label>{t('Lower resolution to save power')}<input type="checkbox" bind:checked={prefs.economy}/></label>
+          <label>{t('showPlayerNames')}<input type="checkbox" bind:checked={prefs.labels}/></label>
+          <label>{t('lowerResolutionToSavePower')}<input type="checkbox" bind:checked={prefs.economy}/></label>
         </section>
       </div>
     </div>
   {:else if ui.settingsTab==='Sound'}
     <div class="grid">
       <div class="stack">
-        {@render levels('Game audio',playback)}
-        {#if s.online}{@render levels('Only when you are a ghost',asGhost)}{/if}
+        {@render levels('gameAudio',playback)}
+        {#if s.online}{@render levels('onlyWhenYouAreAGhost',asGhost)}{/if}
       </div>
       <div class="stack">
-        {@render levels('Voice and microphone',voices)}
+        {@render levels('voiceAndMicrophone',voices)}
         <section class="box mic">
-          <h3>{t('Microphone mode')} <kbd>M</kbd></h3>
+          <h3>{t('microphoneMode')} <kbd>M</kbd></h3>
           <div class="choice modes">
             <button class="choice-toggle" aria-pressed={!prefs.pushToTalk} onclick={()=>prefs.pushToTalk=false}>{t('Toggle')}</button>
-            <button class="choice-toggle" aria-pressed={prefs.pushToTalk} onclick={()=>prefs.pushToTalk=true}>{t('Hold to speak')}</button>
+            <button class="choice-toggle" aria-pressed={prefs.pushToTalk} onclick={()=>prefs.pushToTalk=true}>{t('holdToSpeak')}</button>
           </div>
         </section>
         {#if s.online}
           <section class="box mic">
-            <h3>{t(s.channel)} · {t(s.allowed?'You can speak':'Listen only')}</h3>
+            <h3>{t(s.channel)} · {t(s.allowed?'youCanSpeak':'listenOnly')}</h3>
             <button disabled={ui.mic.busy||(!ui.mic.connected&&!s.allowed)} onclick={()=>ui.mic.connected?disconnectMic():toggleMic()}>
-              {t(ui.mic.connected?'Disconnect microphone':'Enable microphone')}
+              {t(ui.mic.connected?'disconnectMicrophone':'enableMicrophone')}
             </button>
             {#if ui.hosting}
-              <label>{t('Mix four loudest speakers per listener')}<input type="checkbox" checked={ui.mic.limit} onchange={e=>limit(e.currentTarget.checked)}/></label>
+              <label>{t('mixFourLoudestSpeakersPerListener')}<input type="checkbox" checked={ui.mic.limit} onchange={e=>limit(e.currentTarget.checked)}/></label>
             {/if}
             {#if ui.error}<p role="alert">{t(ui.error)}</p>{/if}
           </section>
         {:else}
-          {@render levels('Only when you are a ghost',asGhost)}
+          {@render levels('onlyWhenYouAreAGhost',asGhost)}
         {/if}
       </div>
     </div>
@@ -115,16 +115,16 @@
   {:else}
     <section class="box"><PlayerVolumes/></section>
   {/if}
-  {#if !ui.saved}<p class="note">{t('Browser storage is unavailable. Changes last until you reload.')}</p>{/if}
+  {#if !ui.saved}<p class="note">{t('storageUnavailable')}</p>{/if}
   {#snippet actions()}
     {#if ui.settingsTab!=='Room'}
-      <button onclick={reset}>↺ {t('Reset defaults')}</button>
+      <button onclick={reset}>↺ {t('resetDefaults')}</button>
     {/if}
     <button class="gold" onclick={closePanel}>{t('Done')}</button>
   {/snippet}
 </PanelLayout>
 
-{#snippet levels(title:'Game audio'|'Only when you are a ghost'|'Voice and microphone',group:typeof playback|typeof voices|typeof asGhost)}
+{#snippet levels(title:'gameAudio'|'onlyWhenYouAreAGhost'|'voiceAndMicrophone',group:typeof playback|typeof voices|typeof asGhost)}
   <section class="box">
     <h3>{t(title)}</h3>
     {#each group as [key,name]}

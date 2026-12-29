@@ -69,17 +69,17 @@ test('holy water and no-majority results are remembered even without a report di
   const nominations=view(g)
   advance(g)
   const result=updateHistory(rows,nominations,view(g))
-  assert.equal(result[0].text,'No majority. Nobody was exiled.')
+  assert.equal(result[0].text,'noMajority')
   assert.equal(result[0].day,1)
 })
 
 test('notification emphasis follows the name placeholder in either language',async()=>{
   const {noticeParts,announcementParts}=await import('../i18n.ts')
-  assert.deepEqual(noticeParts('vi','The village voted to hang {name}.','Dân làng'),
+  assert.deepEqual(noticeParts('vi','theVillageVotedToHangName','Dân làng'),
     {before:'Dân làng đã bỏ phiếu treo cổ ',name:'Dân làng',after:'.'})
   assert.deepEqual(announcementParts('en','Seer is Seer.'),{before:'',name:'Seer',after:' is Seer.'})
   assert.deepEqual(announcementParts('vi','Mèo Mướp is Seer.'),{before:'',name:'Mèo Mướp',after:' là Tiên tri.'})
-  assert.equal(noticeParts('en','Nobody died last night.','Night').name,'')
+  assert.equal(noticeParts('en','nobodyDiedLastNight','Night').name,'')
 })
 
 test('a confirmed inspection is private, immediate and repeatable next night',()=>{

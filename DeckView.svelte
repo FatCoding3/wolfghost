@@ -1,6 +1,6 @@
 <script lang="ts">
-  import {t} from './session.svelte'
-  import {roles,descriptions,isWolf,team,total,type Deck} from './deck'
+  import {cardText,t} from './session.svelte'
+  import {roles,isWolf,team,total,type Deck} from './deck'
   import RoleNature from './RoleNature.svelte'
   import RoleArt from './RoleArt.svelte'
 
@@ -20,7 +20,7 @@
         <div>
           <h3>{t(role)}</h3>
           <small class={{wolf:isWolf(role)}}>{t(team(role))} <RoleNature {role}/></small>
-          <p>{t(descriptions[role])}</p>
+          <p>{cardText(role).summary}</p>
         </div>
       </article>
     {/each}

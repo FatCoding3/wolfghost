@@ -11,8 +11,8 @@
   let deck=$derived(draft.custom??recommend(n))
   let error=$derived(setupError(draft,humans))
   const times=[
-    ['Pairing','Cupid pairing'],['Lovers','Lovers’ chat'],['Hunt','Shared night turn'],
-    ['Discussion','Discussion'],['Nomination','Nomination'],['Voting','Voting per nominee'],['Shot','Hunter shot']
+    ['Pairing','cupidPairing'],['Lovers','loversChat'],['Hunt','sharedNightTurn'],
+    ['Discussion','Discussion'],['Nomination','Nomination'],['Voting','votingPerNominee'],['Shot','Hunter shot']
   ] as const
   let preview=$derived(roles.filter(role=>deck[role]).slice(0,3))
   let minBots=$derived(ui.hosting?0:minimum-humans)
@@ -36,7 +36,7 @@
     clear={()=>draft.custom=emptyDeck()} back={()=>choosing=false}/>
 {:else}
   <div class="game-setup">
-    <h2>{t('Game settings')}</h2>
+    <h2>{t('gameSettings')}</h2>
     <div class="layout">
       <div class="room">
         <div class="row bots">
@@ -48,18 +48,18 @@
           </div>
         </div>
         <div class="deck">
-          <div class="row"><b>{t('Role cards')}</b><strong>{total(deck)} / {n}</strong></div>
+          <div class="row"><b>{t('roleCards')}</b><strong>{total(deck)} / {n}</strong></div>
           <div class="fan" aria-hidden="true">
             {#each preview as role,i (role)}
               <div style:--angle={((i-(preview.length-1)/2)*23)+'deg'}><RoleArt {role}/></div>
             {/each}
           </div>
-          <button id="choose-cards" onclick={()=>choosing=true}>{t('Choose cards')} →</button>
+          <button id="choose-cards" onclick={()=>choosing=true}>{t('chooseCards')} →</button>
           <button class="choice-toggle" aria-pressed={!draft.custom} onclick={()=>draft.custom=null}>
             {#if !draft.custom}
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 10.5 7.5 15.5 17.5 4.5"/></svg>
             {/if}
-            {t('Recommend cards')}
+            {t('recommendCards')}
           </button>
         </div>
       </div>
@@ -84,7 +84,7 @@
                   <div class="value">
                     <input id={'time-'+key} name={key} type="number" inputmode="numeric" min="1" max={maxSeconds}
                       aria-describedby="duration-unit" required bind:value={draft.durations[key]}/>
-                    <span aria-hidden="true">s</span>
+                    <span aria-hidden="true">{t('secondsUnit')}</span>
                   </div>
                   {@render stepButton(t(label),true,draft.durations[key]>=maxSeconds,()=>adjust(key,5))}
                 </div>
@@ -92,13 +92,13 @@
             {/each}
           </section>
         {/each}
-        <span id="duration-unit" hidden>{t('Phase times (seconds)')}</span>
+        <span id="duration-unit" hidden>{t('phaseTimesSeconds')}</span>
       </div>
     </div>
     <div class="bottom">
       {#if error}<div role="alert">{t(error)}</div>
-      {:else if humans+draft.bots<n}<div role="status">{t('Waiting for {name} more',String(n-humans-draft.bots))}</div>{/if}
-      <button onclick={()=>draft.durations={...defaultDurations}}>↺ {t('Reset times')}</button>
+      {:else if humans+draft.bots<n}<div role="status">{t('waitingForNameMore',String(n-humans-draft.bots))}</div>{/if}
+      <button onclick={()=>draft.durations={...defaultDurations}}>↺ {t('resetTimes')}</button>
       <button class="gold" disabled={!!error} onclick={()=>saveSetup($state.snapshot(draft))}>{t('Apply')}</button>
     </div>
   </div>

@@ -11,8 +11,8 @@
   let animal=$state<Animal>(initial.animal)
   let color=$state(initial.color)
   let draft=$derived({name:name.trim().normalize('NFC'),animal,color})
-  let error=$derived(!validProfile(draft)?t('Use 1–16 letters, digits, spaces, - or _.'):
-    !home&&(ui.view.roster.some(i=>i!==id&&sameName(ui.view.names[i],draft.name))||ui.outside.some(p=>sameName(p.name,draft.name)))?t('Name already in use'):'')
+  let error=$derived(!validProfile(draft)?t('playerNameRequirements'):
+    !home&&(ui.view.roster.some(i=>i!==id&&sameName(ui.view.names[i],draft.name))||ui.outside.some(p=>sameName(p.name,draft.name)))?t('nameAlreadyInUse'):'')
   let preview:HTMLCanvasElement
   let icons=$state<HTMLCanvasElement[]>([])
   let studio=$state.raw<ReturnType<typeof portraitStudio>>()
@@ -33,7 +33,7 @@
       <strong>{t(animal)}</strong>
     </div>
     <div>
-      <label>{t('Player name')}
+      <label>{t('playerName')}
         <input id="player-name" required bind:value={name} maxlength="16" autocomplete="off" oninput={()=>ui.error=''}/>
       </label>
       {#if name&&error}<div role="alert">{error}</div>{/if}
@@ -45,10 +45,10 @@
           </button>
         {/each}
       </div>
-      <div class="caption">{t('Outfit color')}</div>
+      <div class="caption">{t('outfitColor')}</div>
       <div class="colors">
         {#each colors as c,i}
-          <button type="button" aria-label={t('Outfit color')+' '+(i+1)} style:background={'#'+c.toString(16).padStart(6,'0')}
+          <button type="button" aria-label={t('outfitColor')+' '+(i+1)} style:background={'#'+c.toString(16).padStart(6,'0')}
             aria-pressed={color===i} onclick={()=>color=i}>{color===i?'✓':''}</button>
         {/each}
       </div>

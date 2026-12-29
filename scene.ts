@@ -1318,7 +1318,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         const text=name+(i===v.id||(dead&&!kinds)?'':v.pack.includes(i)?' ◆':human?' •':'')
         if(caption.data!==text)caption.data=text
         const status=choice==null?'':vote?translate(prefs.language,choice===spare?'No':'Yes'):
-          translate(prefs.language,v.confirmedNominations.includes(i)?'Nominate {name}':'Pointing at {name}',v.names[choice])
+          translate(prefs.language,v.confirmedNominations.includes(i)?'nominateName':'pointingAtName',v.names[choice])
         if(action.textContent!==status)action.textContent=status
         if(speaking)meter.style.setProperty('--level',String(.35+.65*speechLevels[i]/255))
         label.classList.toggle('self',i===v.id)

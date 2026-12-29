@@ -1,7 +1,7 @@
 <script lang="ts">
   import {tick} from 'svelte'
-  import {t} from './session.svelte'
-  import {roles,descriptions,isWolf,team,total,type Deck,type Role} from './deck'
+  import {cardText,t} from './session.svelte'
+  import {roles,isWolf,team,total,type Deck,type Role} from './deck'
   import RoleNature from './RoleNature.svelte'
   import RoleArt from './RoleArt.svelte'
   let {deck,n,error,change,clear,back}:{
@@ -20,8 +20,8 @@
 
 {#snippet card(role:Role,inDeck:boolean)}
   <button class={{card:true,stack:inDeck&&deck[role]>1}} disabled={!inDeck&&deck[role]>=n}
-    aria-label={t(inDeck?'Remove {name}':'Add {name}',t(role))}
-    title={(inDeck?'×'+deck[role]+'. ':'')+t(descriptions[role])}
+    aria-label={t(inDeck?'removeName':'addName',t(role))}
+    title={(inDeck?'×'+deck[role]+'. ':'')+cardText(role).summary}
     onpointerenter={()=>current=role} onfocus={()=>current=role}
     onclick={()=>{current=role;if(inDeck)change(role,-1);else void add(role)}}>
     <RoleArt {role}/>
@@ -30,12 +30,12 @@
   </button>
 {/snippet}
 
-<h2>{t('Choose cards')}</h2>
+<h2>{t('chooseCards')}</h2>
 <div class="library">
-  <section aria-label={t('All cards')}>
+  <section aria-label={t('allCards')}>
     <div class="heading">
-      <h3>{t('All cards')}</h3>
-      <span>{t('Click a card to add it')}</span>
+      <h3>{t('allCards')}</h3>
+      <span>{t('clickACardToAddIt')}</span>
     </div>
     <div class="grid catalog">
       {#each roles as role}
@@ -44,13 +44,13 @@
     </div>
     <div class="info">
       <b>{t(current)}</b> · <span class={{wolf:isWolf(current)}}>{t(team(current))}</span> <RoleNature role={current}/>
-      <div>{t(descriptions[current])}</div>
+      <div>{cardText(current).summary}</div>
     </div>
   </section>
-  <section aria-label={t('In deck')}>
+  <section aria-label={t('inDeck')}>
     <div class="heading">
-      <h3>{t('In deck')} <b aria-live="polite">{count}/{n}</b></h3>
-      {#if count}<span>{t('Click a card to remove it')}</span>{/if}
+      <h3>{t('inDeck')} <b aria-live="polite">{count}/{n}</b></h3>
+      {#if count}<span>{t('clickACardToRemoveIt')}</span>{/if}
     </div>
     <div class="grid tray" bind:this={tray}>
       {#each selected as role (role)}
@@ -60,7 +60,7 @@
   </section>
 </div>
 <div class="bottom">
-  <button disabled={!count} onclick={clear}>{t('Clear deck')}</button>
+  <button disabled={!count} onclick={clear}>{t('clearDeck')}</button>
   <div role="status">{error??''}</div>
   <button class="gold" onclick={back}>{t('Done')}</button>
 </div>

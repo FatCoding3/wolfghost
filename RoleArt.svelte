@@ -8,9 +8,11 @@
     Werewolf:['#421b37','#e35442','#ffb270'],
     'Wolf Mage':['#291545','#693da4','#e1b1ff'],
     Villager:['#193a42','#488879','#ffe098'],
+    'Fortune Teller':['#241537','#a53463','#ffd585'],
     Seer:['#2b2054','#8266c0','#dfbcff'],
     Guardian:['#162e51','#4186b5','#b1f6fe'],
     Witch:['#152b40','#217c76','#bcffb5'],
+    Hound:['#153535','#438178','#ffdb87'],
     Hunter:['#18352c','#537445','#ffcb79'],
     Enchanter:['#321945','#ac397d','#ffaee9'],
     Missionary:['#3d2b34','#bc792d','#fff2b6'],
@@ -43,7 +45,28 @@
     </g>
   {/each}
 
-  {#if isWolf(role)}
+  {#if role==='Hound'}
+    <path fill="#172d32" d="M17 165L31 137 56 123H100L126 137 139 165Z"/>
+    <path fill="#54a393" d="M22 165L42 136 78 151 114 136 134 165Z"/>
+    <path fill="#a34e2c" d="M36 93Q35 47 78 47Q121 47 120 93L105 125 78 147 51 125Z"/>
+    <path fill="#fff0c8" d="M78 53L90 98 104 114 95 132 78 143 61 132 52 114 66 98Z"/>
+    {#each [1,-1] as side}
+      <g transform={side===1?'':'translate(156 0) scale(-1 1)'}>
+        <path fill="#492735" d="M54 55Q18 55 21 115Q34 147 46 112L44 86Z"/>
+        <path fill="#7c3a29" d="M46 61Q23 63 25 108L36 117Z"/>
+        <path fill="#f3b35f" d="M45 84Q57 67 69 82L62 82Z"/>
+        <circle cx="58" cy="93" r="8" fill="#251e2c"/>
+        <circle cx="60" cy="90" r="2.5" fill="#fff5c2"/>
+        <ellipse cx="67" cy="117" rx="16" ry="13" fill="#ffdda0"/>
+        <path fill="none" stroke="#432532" stroke-width="2" d="M78 116Q76 131 61 125"/>
+        <path fill="#b94332" d="M44 128L78 144V157L45 141Z"/>
+      </g>
+    {/each}
+    <path fill="#251e2c" d="M64 108Q78 102 92 108Q88 120 78 120Q68 120 64 108Z"/>
+    <path fill="#958397" d="M68 109Q76 105 82 109L70 112Z"/>
+    <circle cx="78" cy="154" r="10" fill="#ffda77" stroke="#67382c" stroke-width="2"/>
+    <path fill="#9b502a" d="M78 147L82 154 78 161 74 154Z"/>
+  {:else if isWolf(role)}
     {#if role==='Wolf Mage'}
       <path fill="#1b142e" stroke="#df9673" stroke-width="2" d="M12 165L25 134 37 74Q40 42 78 29 118 46 120 74L131 134 144 165Z"/>
       <path fill="#833651" d="M20 161L43 88Q48 46 78 37L55 76 43 140 60 116 47 166Z"/>
@@ -100,6 +123,18 @@
       <circle cx="78" cy="72" r="6" fill="#4d315e"/>
       <circle cx="78" cy="149" r="22" fill="#9c81ef" stroke="#ffdc9f" stroke-width="2"/>
       <path fill="#fff" d="M78 130L82 144 94 149 82 152 78 165 74 152 62 149 74 144Z"/>
+    {:else if role==='Fortune Teller'}
+      <path fill="#341a37" d="M32 160L40 68 78 44 115 68 124 160 96 129 101 85 78 74 55 85 60 129Z"/>
+      <path fill="#c44167" d="M35 82Q34 47 67 45L89 39Q119 48 121 83L77 78Z"/>
+      <path fill="#792441" d="M36 80Q78 72 102 47L112 57 73 83Z"/>
+      <path stroke="#ffd585" fill="none" stroke-width="3" d="M36 81Q78 60 120 81M45 90A7 12 0 1 0 54 98M111 90A7 12 0 1 1 102 98"/>
+      <path fill="#ffe9a4" d="M78 58L87 73 78 90 69 73Z"/>
+      <path fill="#43daca" d="M78 65L82 73 78 81 74 73Z"/>
+      <path fill="#952746" d="M27 161L46 120 78 147 110 120 129 161Z"/>
+      {#each [61,95] as x}
+        <circle cx={x} cy="143" r="16" fill="#a35a32" stroke="#ffe299" stroke-width="3"/>
+        <path transform={'translate('+x+' 143)'} fill="#ffe299" d="M0-12L3-3 11 0 3 3 0 12-3 3-11 0-3-3Z"/>
+      {/each}
     {:else if role==='Cupid'}
       <path fill="#f19d4b" d="M52 100L40 78 49 58 62 59 70 43 95 50 116 71 100 102 91 79 61 88Z"/>
       <path fill="#ffefbf" d="M65 150L42 125 14 101 24 126 17 123 32 142 26 141 47 155ZM91 150L114 125 142 101 132 126 139 123 124 142 130 141 109 155Z"/>

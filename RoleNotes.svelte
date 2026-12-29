@@ -14,10 +14,13 @@
 {#if s.interrogation!=null}
   <div class="channel">{t('Interrogation')} · {s.names[s.interrogation]}</div>
 {:else if s.phase==='Night'&&s.nightStep==='Hunt'&&s.allowed&&s.online&&!pack.length}
-  <div class="channel">{t(s.channel==='Ghosts'?(s.deck.Medium?'Medium and ghosts':'Ghosts'):'Pack')}</div>
+  <div class="channel">{t(s.channel==='Ghosts'?(s.deck.Medium?'mediumAndGhosts':'Ghosts'):'Pack')}</div>
 {/if}
-{#if s.recruited}<div class="channel">{t('You have joined a cult.')}</div>{/if}
+{#if s.recruited}<div class="channel">{t('youHaveJoinedACult')}</div>{/if}
 {#if s.recruits.length}<div class="channel">{t('Recruited')} · {s.recruits.map(i=>s.names[i]).join(', ')}</div>{/if}
 {#if pack.length||s.secret}
-  <div id="secret">{#if pack.length}{t('Pack')} · <b>{pack.map(i=>s.names[i]).join(', ')}</b>{:else}<Notice line={s.secret}/>{/if}</div>
+  <div id="secret">
+    {#if pack.length}<div>{t('Pack')} · <b>{pack.map(i=>s.names[i]).join(', ')}</b></div>{/if}
+    {#if s.secret}<div><Notice line={s.secret}/></div>{/if}
+  </div>
 {/if}

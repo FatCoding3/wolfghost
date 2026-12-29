@@ -303,7 +303,7 @@ function specialGame(){
 test('card library includes the new roles and counts both wolf types',()=>{
   const g=specialGame()
   assert.deepEqual(Object.keys(emptyDeck()).sort(),[...roles].sort())
-  assert.equal(roles.length,17)
+  assert.equal(roles.length,19)
   assert.ok(deckError({...g.deck,'Wolf Mage':3,Villager:0},8))
   for(const i of g.living)assert.equal(g.view(i,g.roster,true).pack.length,g.wolf(i)?2:0)
   for(const [role,name] of [['Alpha Wolf','Sói Alpha'],['Serial Killer','Kẻ giết người'],['Hunter','Thợ săn'],['Enchanter','Kẻ phù phép'],['Missionary','Kẻ truyền giáo'],['Jester','Chán đời'],['Witch','Phù thủy'],['Wolf Mage','Sói pháp sư']])
@@ -1528,7 +1528,7 @@ test('inspections reveal only the nature of each role, in both languages',()=>{
   const expected={
     Evil:['Werewolf','Alpha Wolf'],
     Unknown:['Wolf Mage','Witch','Hunter','Officer','Jester','Missionary','Serial Killer'],
-    Good:['Villager','Seer','Guardian','Mayor','Cupid','Medium','Enchanter','Priest']
+    Good:['Villager','Hound','Fortune Teller','Seer','Guardian','Mayor','Cupid','Medium','Enchanter','Priest']
   }
   assert.deepEqual(Object.values(expected).flat().sort(),[...roles].sort())
   for(const [result,group] of Object.entries(expected)){

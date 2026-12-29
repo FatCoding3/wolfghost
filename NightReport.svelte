@@ -18,7 +18,7 @@
 </script>
 
 {#key index}
-  <ReportCard heading={t(evening?'Day report':'Night report')+' · '+t(evening?'Day {name}':'Night {name}',String(day))}
+  <ReportCard heading={t(evening?'dayReport':'nightReport')+' · '+t(evening?'dayName':'nightName',String(day))}
     detail={index+1+' / '+cards.length} title={t(reportTitle(card.kinds))}
     icons={card.kinds} accent={outcome.color} {last} {next}>
     <Notice {...reportMessage(card.kinds)} name={ui.view.names[card.target]}/>
