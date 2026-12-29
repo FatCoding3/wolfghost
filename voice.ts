@@ -1,8 +1,8 @@
-import {maskOfficer,prepareOfficerVoice} from './officerVoice'
-import {speakerGain,validMix,type ListenerMix} from './mixer'
-import {roomCanHear,pendingSeat} from './waiting'
-import {bearing} from './controls'
-import {count, type View, type Match} from './match'
+import {maskOfficer,prepareOfficerVoice} from './officerVoice.ts'
+import {speakerGain,validMix,type ListenerMix} from './mixer.ts'
+import {roomCanHear,pendingSeat} from './waiting.ts'
+import {bearing} from './controls.ts'
+import {count, type View, type Match} from './match.ts'
 const stride=pendingSeat+1
 type Source={node:AudioNode,meter:AnalyserNode,element?:HTMLAudioElement,level:number}
 export class Voice {
@@ -22,7 +22,7 @@ export class Voice {
   }
   buses=new Map<number,DynamicsCompressorNode>()
   private quietUntil=0
-  private channel?:string
+  private wasNight=false
   private token?:number
   mic?:MediaStreamTrack
   push=false
@@ -137,14 +137,16 @@ export class Voice {
     this.buses.get(id)?.disconnect();this.buses.delete(id)
     for(const key of this.paths.keys())if(key%stride===id)this.removePath(key)
   }
-  gate(view:Pick<View,'id'|'allowed'|'token'|'channel'>){
-    if(!view.allowed||this.channel!==view.channel)this.pressed=false
-    // Do not automatically carry an open private mic into a public conversation.
-    if(this.channel!==view.channel && (this.channel==='Pack'||this.channel==='Ghosts'||this.channel==='Lovers'||this.channel==='Interrogation'))this.muted=true
-    // A new speaker or a new night group can start without changing phase.
-    if(this.token!==undefined&&this.token!==view.token)this.quietUntil=performance.now()+650
+  gate(view:Pick<View,'id'|'allowed'|'token'|'isNight'>){
+    if(!view.allowed)this.pressed=false
+    // Each night step has its own token, even for players who stay in the
+    // same channel. Pause routing while audio from the old channel drains.
+    if(this.token!==undefined&&this.token!==view.token){
+      const pause=this.wasNight||view.isNight?1000:650
+      this.quietUntil=Math.max(this.quietUntil,performance.now()+pause)
+    }
+    this.wasNight=view.isNight
     this.token=view.token
-    this.channel=view.channel
     this.self=view.id;this.allowed=view.allowed
     if(this.mic)this.mic.enabled=this.allowed&&(this.push?this.pressed:!this.muted)
   }
@@ -153,18 +155,22 @@ export class Voice {
     const ctx=this.context
     if(!ctx)return []
     const active:number[]=[]
-    const quiet=performance.now()<this.quietUntil
+    if(performance.now()<this.quietUntil){
+      for(const key of this.paths.keys())this.removePath(key)
+      for(const src of this.sources.values())src.level=0
+      return active
+    }
     for(const [i,src] of this.sources){
       src.meter.getFloatTimeDomainData(this.samples)
       let power=0
       for(const v of this.samples)power+=v*v
       src.level=Math.max(Math.sqrt(power/this.samples.length),src.level*.65)
-      if(!quiet&&src.level>.018&&(!match||i>=count||match.allowed(i)))active.push(i)
+      if(src.level>.018&&(!match||i>=count||match.allowed(i)))active.push(i)
     }
     if(match&&this.limit)active.sort((a,b)=>this.sources.get(b)!.level-this.sources.get(a)!.level)
     const paths=new Set<number>()
     // Guests receive one pre-mixed stream. Only the host applies listener preferences.
-    if(!quiet)for(const j of [this.self,...this.outputs.keys()]){
+    for(const j of [this.self,...this.outputs.keys()]){
       const mix=match?this.mixes.get(j):undefined
       let mixed=0
       // Keep the pitch history through pauses. Each interrogation has only one other speaker.

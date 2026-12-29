@@ -472,7 +472,10 @@ function handle(i:number,data:Input){
 }
 function audioView(){
   const watch=ui.watch
-  return watch?{allowed:!!guest||ui.hosting,online:!!guest||ui.hosting,id:watch.id,token:watch.lobby?0:1,channel:'Everyone' as const}:ui.view
+  if(!watch)return ui.view
+  // A spectating host still routes the players' voice channels at every night step.
+  return {allowed:!!guest||ui.hosting,online:!!guest||ui.hosting,id:watch.id,
+    token:guest?(watch.lobby?0:1):game.token,isNight:watch.night,channel:'Everyone' as const}
 }
 function syncMic(){
   ui.mic.enabled=!!voice.mic?.enabled
