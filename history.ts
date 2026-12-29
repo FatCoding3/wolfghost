@@ -8,7 +8,6 @@ export type HistoryRow={
   night:boolean
   kind?:StatusIcon
   kinds?:NightEvent['kind'][]
-  role?:NightEvent['role']
   private?:boolean
   text:TextKey
   causes?:TextKey[]
@@ -29,10 +28,10 @@ export function updateHistory(rows:HistoryRow[],old:View,v:View):HistoryRow[]{
   const dawn=v.nightEvents.length&&!old.nightEvents.length
   const dusk=v.dayEvents.length&&!old.dayEvents.length
   if(dawn||dusk){
-    for(const {kinds,target,role} of reportCards(dawn?v.nightEvents:v.dayEvents)){
+    for(const {kinds,target} of reportCards(dawn?v.nightEvents:v.dayEvents)){
       const kind=kinds[0]
       const {message,causes}=reportMessage(kinds)
-      added.push({day:dawn?v.day:day,night:!!dawn,kind,kinds,role,text:message,causes,name:v.names[target]})
+      added.push({day:dawn?v.day:day,night:!!dawn,kind,kinds,text:message,causes,name:v.names[target]})
     }
   }
   if(v.news===translate('en','noMajority')&&v.news!==old.news)

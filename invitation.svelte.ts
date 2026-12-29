@@ -66,9 +66,13 @@ function startLink(id:string){
   if(!config||link||active!==id)return
   if(!ui.hosting){
     invitation.status='connecting'
-    timeout=window.setTimeout(()=>finish(id),30000)
+    timeout=window.setTimeout(()=>finish(id),ui.reconnecting?8000:30000)
   }
-  const game=link=createLink(config,ok=>finish(id,ok),preferWaiting)
+  const code=invitation.code
+  const game=link=createLink(config,ok=>finish(id,ok),preferWaiting,{
+    retry:()=>{if(invitation.status==='input')void openInvitation('',code)},
+    stop:stopInvitation
+  })
   if(!game)return finish(id)
   if(ui.hosting)void game.negotiate(data=>send('signal',id,data)).catch(()=>finish(id))
 }
@@ -108,12 +112,13 @@ export async function openInvitation(password:string,input:string,wait=false,ret
   ui.error=''
   preferWaiting=wait
   if(!retry)retries=0
+  const recovering=ui.reconnecting
   const host=ui.hosting
   const action=host?'create':normalizeCode(input)
   if(!action)return
   invitation.status='opening'
   const controller=request=new AbortController()
-  timeout=window.setTimeout(()=>controller.abort(),15000)
+  timeout=window.setTimeout(()=>controller.abort(),recovering?5000:15000)
   try{
     const endpoint=import.meta.env.VITE_RELAY_URL
     if(!endpoint)throw new RelayError(503)
@@ -128,7 +133,7 @@ export async function openInvitation(password:string,input:string,wait=false,ret
     invitation.code=result.code
     const client=socket=new WebSocket(result.socketURL,['wolfghost',result.ticket])
     clearTimeout(timeout)
-    timeout=window.setTimeout(fail,15000)
+    timeout=window.setTimeout(fail,recovering?5000:15000)
     client.onmessage=e=>{
       if(socket!==client)return
       try{message(e.data)}catch{fail()}
@@ -136,7 +141,7 @@ export async function openInvitation(password:string,input:string,wait=false,ret
     client.onclose=e=>{
       if(socket!==client)return
       if(!host&&link&&e.reason==='Finished')return
-      if(!host&&e.code===1006&&retries<2){
+      if(!host&&!recovering&&e.code===1006&&retries<2){
         stopInvitation()
         invitation.status='opening'
         timeout=window.setTimeout(()=>void openInvitation('',input,wait,true),1000*++retries)

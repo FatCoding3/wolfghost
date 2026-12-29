@@ -1,3 +1,5 @@
+import {ReconnectSeats,graceMs} from './reconnect'
+import {eventSeconds} from './nightEvents'
 import {hunterNotice,updateHistory,type HistoryRow} from './history'
 import {guestSeat,hostWaitingSeat,pendingSeat,waitingSeat,waitingTable,type WaitingSeat,type WaitingView} from './waiting'
 import {availableProfile,defaultProfile,loadProfile,readProfile,sameName,storeProfile,type Profile} from './profiles'
@@ -24,6 +26,12 @@ let game=new Match()
 const voice=new Voice(),peers=new Map<number,Link>()
 const waiting=new Map<number,{link:Link,profile:WaitingSeat,queued:boolean}>()
 const seatOf=new Map<Link,number>()
+const reconnectSeats=new ReconnectSeats()
+type ConnectionEvent='playerOffline'|'playerBack'|'playerTimedOut'|'playerLeft'
+type ConnectionNotice={id:number,message:ConnectionEvent,name:string}
+let resumeKey='',retryAt=0,retryUntil=0
+type Recovery={retry:()=>void,stop:()=>void}
+let recovery:Recovery|undefined
 let lastWaiting=''
 let guest:Link|undefined,pending:Link|undefined
 let sounds:ReturnType<typeof soundscape>|undefined
@@ -32,7 +40,7 @@ let deadline=0
 const speechLevels=new Uint8Array(count),outgoingLevels=new Uint8Array(count)
 const yaws=seats.map(()=>0),pitches=[...yaws]
 let localWaiting:WaitingSeat|undefined
-const humans=()=>localWaiting?[...peers.keys()]:[0,...peers.keys()]
+const humans=()=>[...(localWaiting?[]:[0]),...peers.keys(),...reconnectSeats.waiting]
 
 // Only UI snapshots are reactive. The render loop, audio graph and peer links
 // retain their own mutable data, including high-frequency pose updates.
@@ -48,6 +56,8 @@ class Interface {
   menu=$state(true)
   view=$state.raw<View>(game.view(0,[0],false))
   hosting=$state(false)
+  reconnecting=$state(false)
+  connectionNotices=$state.raw<ConnectionNotice[]>([])
   watch=$state.raw<WaitingView|null>(null)
   follow=$state(-1)
   front=$state(false)
@@ -108,7 +118,7 @@ function buttonSound(e:MouseEvent){
   if(e.target instanceof Element&&e.target.closest('button'))sounds?.click()
 }
 export function closePanel(){
-  if(!ui.hosting){
+  if(!ui.hosting&&!ui.reconnecting){
     const link=pending
     pending=undefined
     link?.close()
@@ -135,6 +145,7 @@ export function start(lobby=false){
     const setup=ui.menu
       ? {durations:{...defaultDurations},bots:lobby?0:4,custom:null}
       : game.setup
+    for(const id of reconnectSeats.waiting)reconnectSeats.release(id)
     const previous=game
     game=new Match()
     game.configure(humans(),setup)
@@ -170,10 +181,11 @@ export function saveSetup(setup:Setup){
   closePanel()
   publish()
 }
-function assign(link:Link,id:number){
+function assign(link:Link,id:number,resuming=false){
   const old=seatOf.get(link)??pendingSeat
   voice.move(old,id)
   seatOf.set(link,id)
+  if(id<count&&!resuming)link.send({seatKey:reconnectSeats.reserve(id)})
 }
 function roomProfile(profile:Profile,except?:number){
   const names=game.roster.filter(i=>i!==except).map(i=>game.names[i])
@@ -550,8 +562,30 @@ function enterWaiting(watch:WaitingView){
   scene.customize(view)
   voice.gate(audioView());voice.update(guest?null:game,yaws);syncMic()
 }
-export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,preferWaiting=false){
-  if((!ui.hosting&&ui.panel!=='connect')||pending||guest)return
+function displayConnection(notice:ConnectionNotice){
+  ui.connectionNotices=[...ui.connectionNotices.filter(n=>n.id!==notice.id),notice]
+  const {day,isNight:night}=ui.view
+  if(!ui.watch&&!openRoom(ui.view.phase))
+    ui.history=[{day,night,text:notice.message,name:notice.name},...ui.history]
+  window.setTimeout(()=>ui.connectionNotices=ui.connectionNotices.filter(n=>n!==notice),eventSeconds*1000)
+}
+function announceConnection(id:number,message:ConnectionEvent){
+  const notice={id,message,name:game.names[id]}
+  displayConnection(notice)
+  for(const peer of peers.values())peer.send({notice})
+  for(const person of waiting.values())person.link.send({notice})
+}
+function returnToMenu(){
+  recovery=undefined
+  ui.reconnecting=false
+  resumeKey=''
+  guest=undefined;disconnectMic();ui.watch=null;ui.outside=[]
+  ui.playerVolumes.fill(100);ui.playerMuted.fill(false);applyMix()
+  game=new Match();ui.view=game.view(0,[0],false)
+  ui.menu=true;scene.reset();scene.customize(undefined,ui.profile);show('disconnected')
+}
+export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,preferWaiting=false,rejoin?:Recovery){
+  if(pending||(!ui.reconnecting&&((!ui.hosting&&ui.panel!=='connect')||guest)))return
   const host=ui.hosting
   let link:Link
   try{
@@ -565,12 +599,28 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
   pending=link
   link.onopen=()=>{
     if(link!==pending)return link.close()
-    if(!host)link.send({enter:true,wait:preferWaiting,profile:ui.profile})
+    if(!host)link.send({enter:true,resume:ui.reconnecting?resumeKey:undefined,wait:preferWaiting,profile:ui.profile})
   }
   link.onmessage=raw=>{
-    const data=raw as {enter?:boolean,profile?:unknown,leaveTable?:boolean,wait?:boolean,watch?:WaitingView,outside?:WaitingSeat[],profileSaved?:boolean,view?:View,line?:string,id:number,token:number,signal?:Signal}
+    const data=raw as {enter?:boolean,resume?:string,seatKey?:string,notice?:ConnectionNotice,profile?:unknown,leaveTable?:boolean,wait?:boolean,watch?:WaitingView,outside?:WaitingSeat[],profileSaved?:boolean,view?:View,line?:string,id:number,token:number,signal?:Signal}
     if(host){
       if(pending===link&&data.enter===true){
+        if(data.resume!==undefined){
+          const id=reconnectSeats.resume(data.resume)
+          if(id===undefined)return link.close()
+          const old=peers.get(id)
+          if(old){
+            peers.delete(id)
+            old.close()
+          }
+          assign(link,id,true)
+          peers.set(id,link)
+          pending=undefined
+          lastWaiting=''
+          publish();done(true)
+          announceConnection(id,'playerBack')
+          return
+        }
         const profile=readProfile(data.profile)
         const free=guestSeat(game)
         if(!data.wait&&free!==undefined){
@@ -589,18 +639,28 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
       else if(data.leaveTable===true){
         if(game.phase!=='Lobby')return
         if(!sitOutside(link,false,{...game.looks[id],name:game.names[id]},id))return
+        reconnectSeats.release(id)
         peers.delete(id);game.disconnect(id,humans());publish()
       }else handle(id,raw as Input)
       return
     }
+    if(link.closed||pending!==link&&guest!==link)return
+    if(data.seatKey)resumeKey=data.seatKey
+    if(data.notice)displayConnection(data.notice)
     if(data.outside){
       ui.outside=data.outside
     }
     if((data.watch||data.view)&&pending===link){
-      guest=link;pending=undefined;done(true);closePanel()
+      guest=link;pending=undefined;done(true)
+      if(ui.reconnecting){
+        ui.reconnecting=false
+        recovery=undefined
+        ui.error=''
+        applyMix()
+      }else closePanel()
     }
     if(guest!==link)return
-    if(data.watch)enterWaiting(data.watch)
+    if(data.watch){resumeKey='';enterWaiting(data.watch)}
     else if(data.view){
       const changed=ui.menu
       if(ui.watch){disconnectMic();ui.watch=null;closePanel();scene.reset()}
@@ -644,12 +704,24 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
     voice.remove(id)
     if(host&&waiting.delete(id)){publish();return}
     if(host&&peers.get(id)===link){
-      peers.delete(id);game.disconnect(id,humans());publish()
+      peers.delete(id)
+      if(!openRoom(game.phase)){
+        reconnectSeats.offline(id)
+        announceConnection(id,'playerOffline')
+      }else{
+        reconnectSeats.release(id)
+        announceConnection(id,'playerLeft')
+        game.disconnect(id,humans())
+      }
+      publish()
     }else if(guest===link){
-      guest=undefined;disconnectMic();ui.watch=null;ui.outside=[]
-      ui.playerVolumes.fill(100);ui.playerMuted.fill(false);applyMix()
-      game=new Match();ui.view=game.view(0,[0],false)
-      ui.menu=true;scene.reset();scene.customize(undefined,ui.profile);show('disconnected')
+      if(!rejoin||!resumeKey||ui.watch||openRoom(ui.view.phase))return returnToMenu()
+      // Keep the closed guest as a guard against local host actions during recovery.
+      ui.reconnecting=true
+      retryUntil=Date.now()+graceMs
+      retryAt=0
+      recovery=rejoin
+      press(false)
     }else if(pending===link){
       pending=undefined;done(false)
     }
@@ -661,6 +733,24 @@ function decode(frame:Uint8Array,i:number,k:number){
   pitches[i]=(frame[k+1]-128)*.68/127
 }
 function tick(){
+  if(ui.reconnecting){
+    const now=Date.now()
+    if(now>=retryUntil){
+      recovery?.stop()
+      returnToMenu()
+    }else if(!pending&&now>=retryAt){
+      retryAt=now+2000
+      recovery?.retry()
+    }
+    return
+  }
+  if(ui.hosting){
+    for(const id of reconnectSeats.expired()){
+      announceConnection(id,game.alive[id]&&!openRoom(game.phase)?'playerTimedOut':'playerLeft')
+      game.disconnect(id,humans())
+      publish()
+    }
+  }
   if(ui.watch&&guest){voice.update(null,yaws);return}
   if(ui.menu&&!localWaiting)return
   if(!guest&&game.tick(humans()))publish()

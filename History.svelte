@@ -20,7 +20,6 @@
         <div>
           {#if row.secret}<Notice line={row.secret}/>
           {:else}<Notice message={row.text} name={row.name} causes={row.causes}/>{/if}
-          {#if row.role}<strong> · {t(row.role)}</strong>{/if}
         </div>
       </li>
     {:else}
@@ -41,7 +40,6 @@
   .period,.empty{text-align:center}
   .period{font-size:12px;font-weight:650;border-radius:8px;padding:4px 0;background:#543f2d;color:#ffe1ab}
   .night{color:#c2dcff;background:#253f67}
-  strong{color:#b9cee9;font-weight:500}
   .empty{display:block;color:#c8d5e8;padding:30px 0}
   @media(max-width:480px){li{grid-template-columns:56px 30px 1fr;gap:7px;padding:10px 0;font-size:13px}}
 </style>

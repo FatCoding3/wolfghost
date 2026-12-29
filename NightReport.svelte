@@ -22,6 +22,5 @@
     detail={index+1+' / '+cards.length} title={t(reportTitle(card.kinds))}
     icons={card.kinds} accent={outcome.color} {last} {next}>
     <Notice {...reportMessage(card.kinds)} name={ui.view.names[card.target]}/>
-    {#if card.role}<br/><strong>{t(card.role)}</strong>{/if}
   </ReportCard>
 {/key}

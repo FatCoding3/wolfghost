@@ -1,4 +1,3 @@
-import type {Role} from './deck.ts'
 import type {TextKey} from './i18n.ts'
 
 // Only outcomes are public. Never include who acted or why a bite failed.
@@ -18,7 +17,7 @@ export const outcomes={
   silence:{title:'Silenced',message:'nameCannotSpeakOrSendMessages',color:'#a7caff'},
   quiet:{title:'quietNight',message:'nobodyDiedLastNight',color:'#ffda9d'}
 } as const satisfies Record<string,{title:TextKey,message:TextKey,color:string}>
-export type NightEvent={kind:keyof typeof outcomes,target:number,role?:Role}
+export type NightEvent={kind:keyof typeof outcomes,target:number}
 export const eventSeconds=5
 
 const deathCauses:Partial<Record<NightEvent['kind'],TextKey>>={
@@ -30,20 +29,19 @@ const survivedAttacks:Partial<Record<NightEvent['kind'],TextKey>>={
   sparedBite:'beingBittenByWolves',sparedStab:'beingAttackedByTheSerialKiller',sparedPoison:'beingPoisonedByTheWitch'
 }
 
-type ReportCard={target:number,kinds:NightEvent['kind'][],role?:Role}
+type ReportCard={target:number,kinds:NightEvent['kind'][]}
 export function reportCards(events:NightEvent[]){
   const cards:ReportCard[]=[]
   const deaths=new Map<number,ReportCard>()
   const escapes=new Map<number,ReportCard>()
-  for(const {target,kind,role} of events){
+  for(const {target,kind} of events){
     const group=survivedAttacks[kind]?escapes:deathCauses[kind]?deaths:undefined
     const existing=group?.get(target)
     if(existing){
       if(!existing.kinds.includes(kind))existing.kinds.push(kind)
-      if(role)existing.role=role
       continue
     }
-    const card={target,kinds:[kind],role}
+    const card={target,kinds:[kind]}
     cards.push(card)
     group?.set(target,card)
   }

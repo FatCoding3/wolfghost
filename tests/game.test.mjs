@@ -71,7 +71,7 @@ test('full night, five-minute discussion, nominations and one ballot per nominee
   }
   assert.equal(g.phase,'Night')
   assert.equal(g.day,2)
-  assert.equal(announcement('vi',g.news),names[a]+' đã bị treo cổ · Dân làng')
+  assert.equal(announcement('vi',g.news),'Dân làng đã bỏ phiếu treo cổ '+names[a]+'.')
   assert.equal(g.channel(a),'Ghosts')
 })
 // A silent pack no longer gets a random kill, so human wolves must hunt.

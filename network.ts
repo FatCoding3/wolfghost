@@ -22,7 +22,7 @@ export class Link {
     this.motion.onmessage=e=>{
       if(e.data instanceof ArrayBuffer)this.onmotion(new Uint8Array(e.data))
     }
-    pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')this.close()}
+    pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'||pc.connectionState==='disconnected')this.close()}
     pc.ontrack=e=>remote(new MediaStream([e.track]))
     pc.addTrack(stream.getAudioTracks()[0],stream)
   }

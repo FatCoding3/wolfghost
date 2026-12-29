@@ -48,10 +48,8 @@ notice('deathsLastNightName')
 notice('nameWasSpared')
 notice('nameWasTakenByThePack')
 for(const result of Object.keys(resultTone) as InspectionResult[])notice('nameRole',result)
-for(const role of roles){
-  notice('nameWasExiledRole',role)
-  notice('nameIsRole',role)
-}
+notice('theVillageVotedToHangName')
+for(const role of roles)notice('nameIsRole',role)
 // Split the translated template, not the player's name, which may also occur in the prose.
 export function noticeParts(lang:Language,key:TextKey,name='',role?:TextKey,causes?:TextKey[]){
   let template=translate(lang,key,'{name}',role&&translate(lang,role))

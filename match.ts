@@ -744,9 +744,9 @@ export class Match {
     if(leaders.length===1&&best>this.living.length/2){
       const id=leaders[0]
       this.eliminate(id)
-      this.dayEvents.push({kind:'hanged',target:id,role:this.roles[id]})
+      this.dayEvents.push({kind:'hanged',target:id})
       if(this.linkedDeath>=0)this.dayEvents.push({kind:'heartbreak',target:this.linkedDeath})
-      news=translate('en','nameWasExiledRole',this.names[id],this.roles[id])
+      news=translate('en','theVillageVotedToHangName',this.names[id])
       if(this.roles[id]==='Jester'&&!this.inLoversTeam(id)){
         this.winner=id
         this.enter('Jester wins',news,0)

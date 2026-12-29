@@ -132,7 +132,7 @@ function voteOut(g,target){
   for(const id of g.living)assert.ok(g.choose(id,target,g.token))
 }
 
-test('the day report waits for chained Hunter shots and preserves the hanging and role',()=>{
+test('the day report waits for chained Hunter shots and reports the hanging without a role',()=>{
   const g=night()
   g.roles[9]='Hunter'
   voteOut(g,6)
@@ -143,7 +143,7 @@ test('the day report waits for chained Hunter shots and preserves the hanging an
   assert.deepEqual(day(),[])
   assert.ok(g.choose(9,10,g.token))
   assert.equal(g.phase,'Night')
-  assert.deepEqual(day(),[{kind:'hanged',target:6,role:'Hunter'},{kind:'shot',target:9},{kind:'shot',target:10}])
+  assert.deepEqual(day(),[{kind:'hanged',target:6},{kind:'shot',target:9},{kind:'shot',target:10}])
   assert.deepEqual(nightBadges(day()),{6:['hanged'],9:['shot'],10:['shot']})
   const deadline=g.deadline
   g.beginReport([0])
@@ -160,11 +160,11 @@ test('the hanging is reported when it ends the game or when a Hunter skips',()=>
   g.roles[9]='Jester'
   voteOut(g,9)
   assert.equal(g.phase,'Jester wins')
-  assert.deepEqual(g.view(0,seats,true).dayEvents,[{kind:'hanged',target:9,role:'Jester'}])
+  assert.deepEqual(g.view(0,seats,true).dayEvents,[{kind:'hanged',target:9}])
   const h=night()
   voteOut(h,6)
   advance(h)
-  assert.deepEqual(h.view(0,seats,true).dayEvents,[{kind:'hanged',target:6,role:'Hunter'}])
+  assert.deepEqual(h.view(0,seats,true).dayEvents,[{kind:'hanged',target:6}])
 })
 
 test('detention is announced at dusk and not repeated at dawn',()=>{
@@ -268,7 +268,7 @@ test('one card per death preserves first appearance, all causes and reading time
   g.beginReport([1])
   assert.equal(g.deadline,deadline+10000)
   assert.equal(reportCards([{kind:'quiet',target:-1}]).length,1)
-  assert.equal(reportCards([{kind:'hanged',target:1,role:'Hunter'}])[0].role,'Hunter')
+  assert.equal(reportCards([{kind:'hanged',target:1,role:'Hunter'}])[0].role,undefined)
 })
 
 test('survived attacks share a card and silence stays separate',()=>{

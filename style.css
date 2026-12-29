@@ -139,7 +139,7 @@ html:lang(vi) body,button:lang(vi),input:lang(vi),select:lang(vi),small:lang(vi)
   font-family:"Segoe UI",Roboto,"Noto Sans",Arial,"DejaVu Sans",sans-serif;
   line-height:1.45
 }
-html:lang(vi) :is(#title,h2,#identity b){
+html:lang(vi) :is(#title,dialog.results h1,h2,#identity b){
   font-family:"Times New Roman","Noto Serif","DejaVu Serif",serif;
   line-height:1.35
 }

@@ -34,7 +34,7 @@ test('history keeps all report rows across turns, without replaying snapshots, a
   const second=view(g)
   rows=updateHistory(rows,vote,second)
   assert.equal(rows.length,3)
-  assert.deepEqual([rows[0].day,rows[0].night,rows[0].kind,rows[0].role],[1,false,'hanged','Villager'])
+  assert.deepEqual([rows[0].day,rows[0].night,rows[0].kind,rows[0].role],[1,false,'hanged',undefined])
   assert.equal(updateHistory(rows,second,view(g)),rows)
   assert.deepEqual(updateHistory(rows,second,view(new Match())),[])
 })

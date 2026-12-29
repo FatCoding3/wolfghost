@@ -11,6 +11,7 @@
   import Comms from './Comms.svelte'
   import Waiting from './Waiting.svelte'
   import Logo from './Logo.svelte'
+  import ResultBanner from './ResultBanner.svelte'
   import Game from './Game.svelte'
   import ChatSidebar from './ChatSidebar.svelte'
   import Panels from './Panels.svelte'
@@ -334,4 +335,5 @@
   </div>
 {/if}
 {#if ui.chatOpen}<ChatSidebar byKey={chatByKey}/>{/if}
+<ResultBanner/>
 {#if ui.panel}<Panels/>{/if}

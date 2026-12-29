@@ -1,35 +1,10 @@
 <script lang="ts">
   import {t,ui,start,show,panelKeys,point,aimSecondaryAction,secondaryTargets,secondaryLabel,actionKey} from './session.svelte'
   import {statusIconUrl} from './statusIcons'
-  import {tick} from 'svelte'
-  import {eventSeconds} from './nightEvents'
   import Notice from './Notice.svelte'
   import {comparesPair} from './deck'
   import {finished,spare} from './match'
   let s=$derived(ui.view)
-  let resultNotice=$state.raw<typeof s.waterResult>()
-  let resultBanner=$state<HTMLDivElement>()
-  let lastVictim:number|undefined
-  $effect(()=>{
-    const result=s.waterResult
-    if(result&&result.victim!==lastVictim)resultNotice=result
-    lastVictim=result?.victim
-  })
-  $effect(()=>{
-    if(!resultNotice)return
-    const timer=setTimeout(()=>resultNotice=undefined,eventSeconds*1000)
-    return ()=>clearTimeout(timer)
-  })
-  $effect(()=>{
-    if(!resultNotice)return
-    // Keep the result above a ballot or Hunter dialog without taking focus.
-    const panel=ui.panel
-    tick().then(()=>{
-      if(panel!==ui.panel||!resultBanner?.isConnected)return
-      resultBanner.hidePopover?.()
-      resultBanner.showPopover?.()
-    })
-  })
   let secondary=$derived(secondaryTargets(s))
   let done=$derived(finished(s.phase))
   let night=$derived(s.phase==='Night')
@@ -114,11 +89,6 @@
 <svelte:window onpointerdown={down} onpointermove={move} onpointercancel={()=>clickStart=undefined}
   onclick={mouseAction} oncontextmenu={rightClick}
   onkeydown={e=>{if(e.key==='Enter'&&!ui.chatOpen&&!e.repeat&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLInputElement)&&!e.isComposing)act()}}/>
-{#if resultNotice}
-  <div bind:this={resultBanner} class="result-banner" popover="manual" role="status">
-    <Notice message={resultNotice.wolf?'holyWaterSuccess':'holyWaterFailure'} name={s.names[resultNotice.victim]}/>
-  </div>
-{/if}
 <section id="phase">
   <small id="mode">
     {#if !night||s.nightStep!=='Hunt'}{t(s.isNight?'NIGHT':'DAY')} {s.day} · {/if}
@@ -170,9 +140,6 @@
   .results{display:block;margin:0 auto 6px}
   .detained img{width:26px;vertical-align:middle;margin-right:5px}
   .water-action{display:block;margin:0 auto 6px;padding:8px 14px}
-  .result-banner{position:fixed;inset:clamp(10px,4vh,44px) 0 auto;margin:0 auto;max-width:min(90vw,520px);
-    pointer-events:none;text-align:center;color:#b6efff;background:#0b1c30fa;border:1px solid #79cfe9;
-    padding:12px 18px;border-radius:14px;box-shadow:0 6px 24px #0008;font-weight:600;z-index:5}
   .point-control{font-size:13px;color:#ffda9d}
   #point{font-size:13px;padding:9px 15px;margin-top:4px;color:#ffda9d}
   .headline b{color:#ffda8c}
