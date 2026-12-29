@@ -159,7 +159,7 @@ export const messages={
   loversGoal:'Hai bạn giữ kỹ năng nhưng mất điều kiện thắng cũ. Hai bạn chỉ thắng khi là hai người sống sót cuối cùng.',
   loversLost:'Phe tình nhân của bạn đã thua.',
   loversSummary:'Chỉ thắng khi bạn và người yêu là hai người sống sót cuối cùng.',
-  pairedJester:'Bạn từng mong cả làng đuổi mình đi. Giờ đã có người để bạn muốn ở lại. Bị bỏ phiếu đuổi không còn giúp bạn thắng.',
+  pairedJester:'Bạn từng mong cả làng treo cổ mình. Giờ đã có người để bạn muốn ở lại. Bị bỏ phiếu treo cổ không còn giúp bạn thắng.',
   pairedMissionary:'Bài thánh ca của bạn vẫn vang khắp thung lũng. Mỗi đêm, bạn có thể kết nạp mình hoặc một người khác. Kết nạp hết mọi người không còn giúp bạn thắng.',
   pairedKiller:'Bạn vẫn mài dao cho cả làng, nhưng giờ có một người bạn muốn bảo vệ. Mỗi đêm bạn có thể giết một người khác. Sói cắn không thể giết bạn.',
   pairedVillager:'Sáng nay, một người hàng xóm mua bánh bằng đồng xu bạn đã chôn cùng anh trai. Bạn không có kỹ năng ban đêm. Ban ngày, hãy cùng người yêu tìm cách sống sót qua cuộc bỏ phiếu.',
@@ -190,7 +190,7 @@ export const messages={
   theLoversAreTalking:'Cặp đôi đang trò chuyện riêng.',
   nameDiedOfHeartbreak:'{name} đã chết theo người yêu.',
   nominateASuspect:'Chọn một người bạn nghi là sói.',
-  noMajority:'Không ai bị đuổi khỏi làng.',
+  noMajority:'Không ai bị dân làng treo cổ.',
   lookAroundTheCampfire:'Nhìn quanh đống lửa',
   mouseLook:'Nhìn bằng chuột',
   On:'Bật',
@@ -214,8 +214,8 @@ export const messages={
   helpHunt:'Sói chọn con mồi, Tiên tri soi và Bảo vệ cứu người cùng lúc. Khi sói hòa phiếu, trò chơi chọn ngẫu nhiên trong các mục tiêu dẫn đầu.',
   helpNightChat:'Chỉ người cùng nhóm thấy bạn cử động. Hồn ma nói chuyện với nhau và với Thầy đồng trong lượt chung.',
   helpNomination:'Người sống thảo luận rồi mỗi người có thể đề cử bất kỳ người còn sống nào, kể cả mình. Hồn ma có thể nghe.',
-  helpVoting:'Mỗi người được đề cử có một lượt bình chọn riêng. Tất cả người sống, kể cả người được đề cử, đều được bỏ phiếu đuổi hoặc giữ lại. Phiếu đuổi của Trưởng làng tính gấp đôi.',
-  helpVerdict:'Chỉ người có nhiều phiếu đuổi nhất và vượt quá nửa số người sống mới bị đuổi. Nếu hòa ở vị trí đầu, không ai bị đuổi.',
+  helpVoting:'Mỗi người được đề cử có một lượt bình chọn riêng. Tất cả người sống, kể cả người được đề cử, đều được bỏ phiếu treo cổ hoặc giữ lại. Phiếu treo cổ của Trưởng làng tính gấp đôi.',
+  helpVerdict:'Chỉ người có nhiều phiếu treo cổ nhất và vượt quá nửa số người sống mới bị treo cổ. Nếu hòa ở vị trí đầu, không ai bị treo cổ.',
   lookAround:'Nhìn quanh',
   helpLook:'Di chuột hoặc vuốt. Khi con trỏ hiện, giữ chuột trái và kéo.',
   helpTarget:'Người hợp lệ gần con trỏ hoặc tâm ngắm nhất được chọn. Lăn chuột để chỉnh khoảng cách ở góc nhìn thứ ba và trước mặt.',
@@ -225,10 +225,10 @@ export const messages={
   nodShakeHead:'Gật / lắc đầu',
   Confirm:'Đồng ý',
   Cancel:'Hủy',
-  exileName:'Đuổi {name}?',
+  exileName:'Treo cổ {name}?',
   selectOrPoint:'Chọn hoặc chỉ tay',
-  helpActions:'Nhắm xuống đất ngay dưới chân để chọn mình. Nhấp chuột trái để chỉ tay khi thảo luận. Khi xác nhận đề cử hoặc kỹ năng, nhấn Y để đồng ý, N để hủy. Khi bình chọn, Y là đuổi, N là giữ lại.',
-  exileSpare:'Đuổi / giữ lại',
+  helpActions:'Nhắm xuống đất ngay dưới chân để chọn mình. Nhấp chuột trái để chỉ tay khi thảo luận. Khi xác nhận đề cử hoặc kỹ năng, nhấn Y để đồng ý, N để hủy. Khi bình chọn, Y là treo cổ, N là giữ lại.',
+  exileSpare:'Treo cổ / giữ lại',
   toggleOrHoldToSpeak:'Bật/tắt mic hoặc giữ để nói',
   Settings:'Cài đặt',
   howToPlay:'Cách chơi',
@@ -293,7 +293,7 @@ export const messages={
   Chosen:'Đã chọn',
   chosenName:'Đã chọn · {name}',
   theVillageIsVotingOnYou:'Dân làng đang bình chọn về bạn.',
-  Exile:'Đuổi',
+  Exile:'Treo cổ',
   Spare:'Giữ lại',
   rightClick:'Chuột phải',
   aimAtAPlayer:'Nhắm vào người chơi',
@@ -416,8 +416,8 @@ export const messages={
   microphoneUnavailable:'Không thể dùng mic. Hãy kiểm tra quyền truy cập và dùng HTTPS hoặc localhost. Bạn vẫn có thể nghe và nhắn tin.',
   webRtcUnavailable:'Trình duyệt không thể mở âm thanh WebRTC.',
   discussionPrompt:'Thảo luận và đề cử người bạn nghi là sói.',
-  exileNameOrLetThemStay:'Đuổi hay giữ {name} lại?',
-  nameWasExiledRole:'{name} đã bị đuổi · {role}',
+  exileNameOrLetThemStay:'Treo cổ hay giữ {name} lại?',
+  nameWasExiledRole:'{name} đã bị treo cổ · {role}',
   nameWasSpared:'{name} được tha.',
   nameWasTakenByThePack:'{name} đã bị sói cắn.',
   nameIsRole:'{name} là {role}.',
@@ -436,7 +436,7 @@ export const messages={
   helpOfficer:'Khi thảo luận, đề cử hoặc bình chọn, chọn người để giam đêm tới. Không thể tự giam mình. Giam tối đa hai lần mỗi ván, không giam cùng người hai đêm liên tiếp. Tra khảo riêng trong lượt đêm chung. Người bị giam mất kỹ năng và chỉ bạn có thể giết họ.',
   helpPriest:'Một lần mỗi ván, khi thảo luận, đề cử hoặc bình chọn, ném nước thánh vào một người. Không thể dùng lên bản thân. Nếu trúng sói, sói chết. Nếu ném nhầm, bạn chết vì quá hổ thẹn.',
   helpHunter:'Nếu chết ban đêm hoặc bị treo cổ ban ngày, bạn được bắn một người còn sống trước khi công bố kết quả. Không được bắn nếu chết trong lúc bị giam.',
-  helpJester:'Nếu đã được ghép đôi, bạn chỉ có thể thắng cùng người yêu. Nếu chưa ghép đôi, bạn thắng một mình nếu bị bỏ phiếu đuổi vào bất kỳ ngày nào. Chết vì lý do khác không tính.',
+  helpJester:'Nếu đã được ghép đôi, bạn chỉ có thể thắng cùng người yêu. Nếu chưa ghép đôi, bạn thắng một mình nếu bị bỏ phiếu treo cổ vào bất kỳ ngày nào. Chết vì lý do khác không tính.',
   defaultName:'Chưa đặt tên',
   codeExample:'ABC234',
 } as const satisfies Record<keyof typeof en.messages,string>
@@ -467,12 +467,12 @@ export const cards={
     detail:'Mẹ để lại cho bạn một bình cứu có nhánh bạc hà và một bình độc. Đầu lượt đêm chung, bạn quyết định có dùng bình cứu hay không. Bình chỉ vơi khi cứu được một người, ưu tiên sói cắn, rồi đến đòn của Kẻ giết người, sau cùng là thuốc độc. Bạn có thể đầu độc mình hoặc người khác ngay trong cùng đêm. Mỗi bình chỉ dùng được một lần mỗi ván.'
   },
   'Mayor':{
-    summary:'Phiếu đuổi của bạn được tính gấp đôi.',
-    detail:'Bạn đắc cử nhờ hơn đúng một phiếu. Khi kiểm lại, bạn tìm thấy hai lá phiếu mang nét chữ của mình. Đến giờ, mỗi lần làng bình chọn một người bị đề cử, phiếu đuổi của bạn vẫn tính gấp đôi. Phiếu giữ lại chỉ tính một lần.'
+    summary:'Phiếu treo cổ của bạn được tính gấp đôi.',
+    detail:'Bạn đắc cử nhờ hơn đúng một phiếu. Khi kiểm lại, bạn tìm thấy hai lá phiếu mang nét chữ của mình. Đến giờ, mỗi lần làng bình chọn một người bị đề cử, phiếu treo cổ của bạn vẫn tính gấp đôi. Phiếu giữ lại chỉ tính một lần.'
   },
   'Jester':{
-    summary:'Thắng một mình nếu bị dân làng bỏ phiếu đuổi.',
-    detail:'Cả làng từng cười vang mỗi lần bạn cảnh báo về bầy sói. Giờ bạn chỉ cần thuyết phục họ một điều duy nhất, rằng chính bạn đáng bị đuổi. Bạn thắng một mình nếu dân làng bỏ phiếu đuổi bạn vào bất kỳ ngày nào. Chết vì lý do khác không tính.'
+    summary:'Thắng một mình nếu bị dân làng bỏ phiếu treo cổ.',
+    detail:'Cả làng từng cười vang mỗi lần bạn cảnh báo về bầy sói. Giờ bạn chỉ cần thuyết phục họ một điều duy nhất, rằng chính bạn đáng bị treo cổ. Bạn thắng một mình nếu dân làng bỏ phiếu treo cổ bạn vào bất kỳ ngày nào. Chết vì lý do khác không tính.'
   },
   'Cupid':{
     summary:'Ghép đôi hai người trong đêm đầu.',

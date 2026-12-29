@@ -7,7 +7,8 @@
   let {deck,n,error,change,clear,back}:{
     deck:Deck,n:number,error:string|null,change:(role:Role,delta:number)=>void,clear:()=>void,back:()=>void
   }=$props()
-  let selected=$derived(roles.filter(role=>deck[role]>0))
+  const cardOrder=['Wolf team','Village team','Independent'].flatMap(side=>roles.filter(role=>team(role)===side))
+  let selected=$derived(cardOrder.filter(role=>deck[role]>0))
   let count=$derived(total(deck))
   let current=$state<Role>('Werewolf')
   let tray:HTMLDivElement
@@ -38,12 +39,12 @@
       <span>{t('clickACardToAddIt')}</span>
     </div>
     <div class="grid catalog">
-      {#each roles as role}
+      {#each cardOrder as role}
         {@render card(role,false)}
       {/each}
     </div>
     <div class="info">
-      <b>{t(current)}</b> · <span class={{wolf:isWolf(current)}}>{t(team(current))}</span> <RoleNature role={current}/>
+      <b>{t(current)}</b> · <strong class={{wolf:isWolf(current),solo:team(current)==='Independent'}}>{t(team(current))}</strong> <RoleNature role={current}/>
       <div>{cardText(current).summary}</div>
     </div>
   </section>
@@ -99,8 +100,9 @@
   .card:active:enabled{transform:scale(.96)}
   .info{min-height:85px;background:#0b102098;border-top:1px solid #ffdeb425;padding:10px 16px;font-size:13px;color:#dee3ec;line-height:1.45}
   .info b{color:#ffda99;font-size:15px}
-  .info span{color:#96e7d6}
+  .info strong{color:#96e7d6;font-weight:700}
   .info .wolf{color:#ffa98e}
+  .info .solo{color:#e0bcff}
   .bottom{margin-top:12px}
   .bottom button{min-width:120px;margin:0}
   [role=status]{color:#ffbd9e;font-size:13px;text-align:center}
