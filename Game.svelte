@@ -127,8 +127,6 @@
   <div class="headline">
     <h1 id="title">{night?s.nightStep==='Hunt'?t('nightName',String(s.day)):t(s.nightStep):t(s.phase)}{voting&&s.nominees.length>1?' · '+(s.nominees.indexOf(s.accused)+1)+'/'+s.nominees.length:''}</h1>
     {#if s.hunter>=0}<b>{s.names[s.hunter]}</b>{/if}
-    {#if s.phase==='Lovers win'}<b>{s.roster.filter(id=>s.alive[id]).map(id=>s.names[id]).join(' ♥ ')}</b>{/if}
-    {#if s.winner>=0}<b>{s.names[s.winner]}</b>{/if}
     {#if !done}<time>{clock}</time>{/if}
   </div>
   {#if night&&s.nightStep==='Lovers'&&s.news&&!s.dayEvents.length}<div><Notice line={s.news}/></div>{/if}

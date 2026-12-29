@@ -75,7 +75,6 @@
       {/if}
       <h1>{t(s.phase)}</h1>
     </div>
-    {#if s.winner>=0}<strong>{s.names[s.winner]}</strong>{/if}
   </div>
   {#each players as {id,role,partner,front} (id)}
     <div class={{seat:true,front}} data-id={id}>
