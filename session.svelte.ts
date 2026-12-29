@@ -464,8 +464,7 @@ function handle(i:number,data:Input){
   }else if(data.point!=null?game.point(i,data.point,data.token):data.vote!=null&&game.choose(i,data.vote,data.token,humans())){
     publishAction(i,data.token)
   }else if(typeof data.chat==='string'&&game.allowed(i)){
-    const channel=game.channel(i)
-    const line='['+channel+'] '+game.names[i]+': '+data.chat.slice(0,200)
+    const line=game.chatMessage(i,data.chat)
     if(game.phase==='Lobby')for(const p of waiting.values())p.link.send({line})
     if(localWaiting||game.sameChannel(0,i))addLine(line)
     for(const [id,peer] of peers)if(game.sameChannel(id,i))peer.send({line})

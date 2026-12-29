@@ -1,3 +1,4 @@
+import {maskOfficer,prepareOfficerVoice} from './officerVoice'
 import {speakerGain,validMix,type ListenerMix} from './mixer'
 import {roomCanHear,pendingSeat} from './waiting'
 import {bearing} from './controls'
@@ -8,7 +9,7 @@ export class Voice {
   context?:AudioContext
   sources=new Map<number,Source>()
   outputs=new Map<number,MediaStreamAudioDestinationNode>()
-  paths=new Map<number,{gain:GainNode,pan:StereoPannerNode}>()
+  paths=new Map<number,{gain:GainNode,pan:StereoPannerNode,stopMask?:()=>void}>()
   private mixes=new Map<number,ListenerMix>()
   private micGain?:GainNode
   private micVolume=1
@@ -40,6 +41,7 @@ export class Voice {
   unlock(){
     this.context??=new AudioContext({latencyHint:'interactive'})
     if(!this.playback){
+      void prepareOfficerVoice(this.context)
       this.playback=this.context.createGain()
       this.playback.gain.value=this.volume
       this.playback.connect(this.context.destination)
@@ -64,6 +66,7 @@ export class Voice {
     return dest.stream
   }
   source(id:number,stream:MediaStream,remote=true){
+    if(this.sources.has(id))this.removeSource(id)
     const ctx=this.context!
     // Keep the WebRTC receiver playing in Chromium. Only Web Audio is audible.
     let element
@@ -96,20 +99,27 @@ export class Voice {
     if(this.mic)this.removeSource(this.self)
     this.mic?.stop();this.mic=undefined;this.micGain=undefined;this.muted=true
   }
+  private removePath(key:number){
+    const path=this.paths.get(key)!
+    this.sources.get(Math.floor(key/stride))?.node.disconnect(path.gain)
+    path.stopMask?.()
+    path.gain.disconnect()
+    path.pan.disconnect()
+    this.paths.delete(key)
+  }
   removeSource(id:number){
     const src=this.sources.get(id)
     if(src?.element)src.element.srcObject=null
+    for(const key of this.paths.keys())if(Math.floor(key/stride)===id)this.removePath(key)
     src?.node.disconnect();this.sources.delete(id)
-    for(const [k,path] of this.paths)if(Math.floor(k/stride)===id){path.gain.disconnect();path.pan.disconnect();this.paths.delete(k)}
   }
   // Reassign a live WebRTC link without retaining paths from its former channel.
   move(id:number,next:number){
     const source=this.sources.get(id),output=this.outputs.get(id)
-    for(const [key,path] of this.paths){
+    for(const key of this.paths.keys()){
       const from=Math.floor(key/stride)
       if(from!==id&&key%stride!==id)continue
-      this.sources.get(from)?.node.disconnect(path.gain)
-      path.gain.disconnect();path.pan.disconnect();this.paths.delete(key)
+      this.removePath(key)
     }
     this.buses.get(id)?.disconnect();this.buses.delete(id)
     this.mixes.delete(id)
@@ -125,9 +135,7 @@ export class Voice {
     this.outputs.get(id)?.stream.getTracks().forEach(t=>t.stop())
     this.outputs.delete(id)
     this.buses.get(id)?.disconnect();this.buses.delete(id)
-    for(const [key,p] of this.paths){
-      if(key%stride===id){this.sources.get(Math.floor(key/stride))?.node.disconnect(p.gain);p.gain.disconnect();p.pan.disconnect();this.paths.delete(key)}
-    }
+    for(const key of this.paths.keys())if(key%stride===id)this.removePath(key)
   }
   gate(view:Pick<View,'id'|'allowed'|'token'|'channel'>){
     if(!view.allowed||this.channel!==view.channel)this.pressed=false
@@ -159,7 +167,9 @@ export class Voice {
     if(!quiet)for(const j of [this.self,...this.outputs.keys()]){
       const mix=match?this.mixes.get(j):undefined
       let mixed=0
-      const candidates=match&&this.limit?active:this.sources.keys()
+      // Keep the pitch history through pauses. Each interrogation has only one other speaker.
+      const interrogation=match&&j<count&&match.channel(j)==='Interrogation'
+      const candidates=match&&this.limit&&!interrogation?active:this.sources.keys()
       for(const i of candidates){
         if(i===j||match&&!roomCanHear(match,j,i))continue
         const level=match&&i<count&&j<count?speakerGain(mix,i,match.alive[i],match.alive[j]):1
@@ -167,26 +177,31 @@ export class Voice {
         const key=i*stride+j
         paths.add(key)
         let path=this.paths.get(key)
+        const masked=!!match&&i<count&&j<count&&match.masksVoice(i,j)
+        if(path&&!!path.stopMask!==masked){
+          this.removePath(key)
+          path=undefined
+        }
         if(!path){
           const gain=ctx.createGain(),pan=ctx.createStereoPanner()
           gain.gain.value=level
-          this.sources.get(i)!.node.connect(gain).connect(pan).connect(this.bus(j))
-          path={gain,pan}
+          this.sources.get(i)!.node.connect(gain)
+          const stopMask=masked?maskOfficer(gain,pan):undefined
+          if(!masked)gain.connect(pan)
+          pan.connect(this.bus(j))
+          path={gain,pan,stopMask}
           this.paths.set(key,path)
         }else if(path.gain.gain.value!==level){
           path.gain.gain.setTargetAtTime(level,ctx.currentTime,.015)
         }
         if(match){
-          const pan=i<count&&j<count ? .7*Math.sin(bearing(j,i,match.roster)-(yaws[j]||0)) : 0
+          const pan=i<count&&j<count&&match.seesMotion(j,i) ? .7*Math.sin(bearing(j,i,match.roster)-(yaws[j]||0)) : 0
           path.pan.pan.setTargetAtTime(pan,ctx.currentTime,.04)
           if(this.limit&&++mixed===4)break
         }
       }
     }
-    for(const [key,path] of this.paths)if(!paths.has(key)){
-      this.sources.get(Math.floor(key/stride))?.node.disconnect(path.gain)
-      path.gain.disconnect();path.pan.disconnect();this.paths.delete(key)
-    }
+    for(const key of this.paths.keys())if(!paths.has(key))this.removePath(key)
     return active
   }
 }

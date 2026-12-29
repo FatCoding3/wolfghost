@@ -129,9 +129,19 @@ export class Match {
     // Ghosts can listen to the village without broadcasting back to it.
     return this.sameChannel(listener,speaker)||(source==='Village'&&!this.alive[listener])
   }
+  masksVoice(speaker:number,listener:number){
+    return this.channel(speaker)==='Interrogation'&&this.prisoners.get(speaker)===listener
+  }
+  chatMessage(i:number,text:string){
+    const channel=this.channel(i)
+    // A nameless prefix lets each client localize the Officer label.
+    const sender=channel==='Interrogation'&&this.prisoners.has(i)?'':' '+this.names[i]
+    return '['+channel+']'+sender+': '+text.slice(0,200)
+  }
   seesMotion(viewer:number,actor:number){
     if(viewer===actor)return true
     if(!this.isNight)return this.alive[actor]||!this.alive[viewer]
+    if(this.officers.get(viewer)===actor)return false
     const group=this.channel(viewer)
     return group!=='Silent'&&this.sameChannel(viewer,actor)
   }
@@ -636,7 +646,7 @@ export class Match {
         (shooting&&!this.isNight)?this.nightEvents:[],
       mageTargets:this.roles[i]==='Wolf Mage'&&this.phase==='Night'?this.mageTargets(i):undefined,
       dayTargets:this.dayTargets(i),scheduled:this.scheduled.get(i),waterResult:this.waterResult,
-      revived:shooting?[]:[...this.revived],interrogation:this.partner(i),detained:this.officers.has(i),
+      revived:shooting?[]:[...this.revived],interrogation:this.prisoners.get(i),detained:this.officers.has(i),
       arrestsLeft:this.roles[i]==='Officer'&&this.phase!=='Lobby'&&this.alive[i]?2-(this.arrests.get(i)?.used??0):undefined,
       inLoversTeam:this.inLoversTeam(i),
       silenced:this.isSilenced(i),hunter:myShot?i:-1,shotByHunter,winner:this.winner,

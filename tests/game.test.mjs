@@ -1280,8 +1280,9 @@ test('interrogation isolates voice, chat, gestures and actions between distinct 
   assert.equal(g.decideHeal(witch,true,g.token),false)
   assert.equal(g.choose(w,o,g.token),false)
   for(const [i,j] of [[o,w],[w,o],[second,witch],[witch,second]]){
-    assert.ok(g.canHear(i,j)&&g.sameChannel(i,j)&&g.seesMotion(i,j))
-    assert.equal(view(i).interrogation,j)
+    assert.ok(g.canHear(i,j)&&g.sameChannel(i,j))
+    assert.equal(g.seesMotion(i,j),!view(i).detained)
+    assert.equal(view(i).interrogation,view(i).detained?undefined:j)
     assert.ok(view(i).canSkip)
   }
   for(const i of [second,witch,a]){
@@ -1289,9 +1290,31 @@ test('interrogation isolates voice, chat, gestures and actions between distinct 
     assert.ok(!g.canHear(w,i))
   }
   assert.ok(g.point(o,w,g.token))
-  assert.equal(view(w).actions[o],w)
+  assert.equal(view(w).actions[o],undefined)
+  assert.deepEqual(view(w).visibleMotion,[w])
+  const angles=seats.map(()=>1)
+  const packet=roomPacket(g,w,g.roster,angles,angles,new Uint8Array(seats.length).fill(190))
+  assert.deepEqual([...packet.slice(8+3*o,11+3*o)],[0,0,0])
+  assert.equal(chatLine('vi',g.chatMessage(o,'Hello')),'[Tra khảo] Cảnh sát: Hello')
+  assert.equal(chatLine('en',g.chatMessage(second,'Hi')),'[Interrogation] Officer: Hi')
+  assert.equal(g.chatMessage(w,'Hi'),'[Interrogation] '+g.names[w]+': Hi')
   assert.equal(view(second).actions[o],undefined)
   assert.equal(view(a).interrogation,undefined)
+})
+test('only the assigned officer sounds different to each prisoner during interrogation',()=>{
+  const {g,o,second,w,witch}=detentionGame(2)
+  g.tick(g.roster,Infinity)
+  g.scheduleDetention(o,w,g.token)
+  g.scheduleDetention(second,witch,g.token)
+  assert.equal(g.masksVoice(o,w),false)
+  nextNight(g)
+  for(const speaker of g.roster)for(const listener of g.roster){
+    assert.equal(g.masksVoice(speaker,listener),
+      (speaker===o&&listener===w)||(speaker===second&&listener===witch))
+  }
+  g.tick(g.roster,Infinity)
+  assert.equal(g.masksVoice(o,w),false)
+  assert.equal(g.canHear(w,o),true)
 })
 test('jail blocks the pack, poison and killer without spending a heal',()=>{
   const {g,o,w,k,witch,v:[target]}=detentionGame()
