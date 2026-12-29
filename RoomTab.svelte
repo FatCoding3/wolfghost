@@ -2,7 +2,7 @@
   import RoleNotes from './RoleNotes.svelte'
   import RoleArt from './RoleArt.svelte'
   import {invitation} from './invitation.svelte'
-  import {cardText,t,ui,changeCircle} from './session.svelte'
+  import {cardText,t,ui} from './session.svelte'
   let s=$derived(ui.view)
 </script>
 
@@ -29,9 +29,6 @@
   {/if}
   {#if ui.hosting&&invitation.status==='ready'}
     <p>{t('roomCode')} · <strong>{invitation.code}</strong> · {t('Waiting room')} · {ui.outside.length}</p>
-  {/if}
-  {#if s.online&&!ui.hosting}
-    <button onclick={changeCircle}>{t('enterWaitingRoom')}</button>
   {/if}
   <div class="exit">
     {#if ui.hosting}<span>{t('endingThisRoomDisconnectsEveryone')}</span>{/if}

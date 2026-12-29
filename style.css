@@ -178,6 +178,8 @@ header #history{margin-left:8px}
 footer,#controls{bottom:var(--edge)}
 footer{align-items:flex-end}
 .tools{display:flex;gap:7px}
+#waiting-room{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%}
+#waiting-room svg{width:22px;margin:0;color:inherit}
 .tools button{min-height:42px;padding:10px 13px}
 @media(pointer:coarse){#look{display:none}}
 #phase{transform:none;inset:var(--bar-top) 0 auto;margin:auto;width:min(50%,640px);

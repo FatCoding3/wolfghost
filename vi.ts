@@ -378,7 +378,6 @@ export const messages={
   switchView:'Đổi góc nhìn',
   sharedChat:'Trò chuyện chung',
   waitingRoomOnly:'Riêng phòng chờ',
-  confirmLeaveTable:'Bạn sẽ rời ván hiện tại và chỉ có thể vào lại bàn khi ván kết thúc. Tiếp tục?',
   Overview:'Toàn cảnh',
   rearView:'Sau lưng',
   'Waiting room':'Phòng chờ',

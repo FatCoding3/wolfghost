@@ -1,8 +1,13 @@
-import {count, type Match} from './match.ts'
+import {count,seats,type Match} from './match.ts'
 import {animals,type Profile} from './profiles.ts'
 
 export const maxWaiting=64
-export const pendingSeat=count+maxWaiting
+export const hostWaitingSeat=count+maxWaiting
+export const pendingSeat=hostWaitingSeat+1
+// Seat zero stays reserved so the host can always return from the waiting room.
+export function guestSeat(game:Match){
+  if(game.phase==='Lobby')return seats.find(i=>i!==0&&!game.roster.includes(i))
+}
 export type WaitingSeat=Profile & {id:number}
 export type WaitingView={
   id:number,table:(WaitingSeat & {bot:boolean})[],lobby:boolean,night:boolean,queued:boolean

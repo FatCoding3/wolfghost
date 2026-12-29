@@ -16,6 +16,8 @@ Trong sảnh chơi, chủ phòng nhấn **Cài đặt ván** cạnh **Bắt đ�
 
 Mọi người có thể nhấn **Bộ bài (D)** trong sảnh chơi và trong ván để xem số lượng, phe và kỹ năng của các vai đã chọn.
 
+Khi kết nối, bạn vào thẳng bàn nếu còn chỗ và ván chưa bắt đầu. Nếu bàn đầy hoặc ván đang diễn ra, bạn tự vào phòng chờ và xếp hàng. Nhấn **Vào phòng chờ** bên phải nút chat để rời bàn, kể cả khi là chủ phòng. Khi chơi với bot, nút này ở góc dưới bên phải. Trước ván, bạn có thể quay lại bàn mà không cần chủ phòng duyệt. Khi ván bắt đầu, nút này biến mất. Người đã vào trận không thể chuyển sang phòng chờ, kể cả khi đã bị loại.
+
 Trong phòng chờ, chọn **Toàn cảnh** để quan sát cả bàn hoặc chọn tên nhân vật rồi nhấn nút đổi góc nhìn. Nhấn **C** để đổi giữa hai góc nhìn. Ban đêm vẫn thấy mọi nhân vật cử động. Trước ván, phòng chờ và bàn chơi dùng chung chat và mic. Trong ván, phòng chờ trò chuyện riêng.
 
 Vào **Cài đặt ván → Chọn bài** để xem phe và kỹ năng của từng thẻ. Nhấn vào thẻ trong **Tất cả thẻ** để thêm một bản. Trong **Đã chọn**, các lá trùng vai được xếp thành một chồng. Số ở góc trên bên phải cho biết số lá còn lại. Nhấn vào chồng để bỏ một lá. Nhấn **Xong → Áp dụng** để lưu.
@@ -63,7 +65,7 @@ Camera mode, automatic mouse look at match start, look sensitivity, vertical inv
 
 1. Everyone opens the same published HTTPS version of the game.
 2. Select **Host game → Invite player**, enter the group password once and create the code. Anyone with this six-character code can join. Share it privately. Closing the invitation panel leaves the code active. Reopen it or check **Room** to view the same code.
-3. Guests select **Join game**, enter just the code and select **Connect**. They automatically join a free lobby seat. If the table is full or a match is underway, guests enter the waiting room and take a seat when one opens in the lobby. Choose **Cancel queue** to opt out. Guests can also select **Enter waiting room** when joining or from **Settings → Room** at the table. Leaving an active match forfeits the seat for that match.
+3. Guests select **Join game**, enter just the code and select **Connect**. They automatically join a free lobby seat. If the table is full or a match is underway, guests enter the waiting room and take a seat when one opens in the lobby. Choose **Cancel queue** to opt out. Guests can also select **Enter waiting room** when joining. At the table, everyone including the host can use the button to the right of chat without host approval. In practice mode the button is in the lower right. Once play begins, the button disappears and participants cannot switch to the waiting room, even after elimination.
 4. Use **Game settings** to set the duration of each turn in seconds. The game counts all humans and bots in the lobby (5–16). Add bots explicitly if desired. Press **Start game** once ready. A disconnected guest leaves their seat in the lobby or is eliminated mid-match. Closing the host ends the room.
 5. Select **Mic off** to enable your microphone. **Settings → Sound** offers push-to-talk (hold M or the mic button), microphone disconnection and an optional host limit of four speakers per listener. Use headphones. A private microphone is muted when leaving the lovers, pack or ghost channel.
 

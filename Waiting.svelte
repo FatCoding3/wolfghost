@@ -1,8 +1,10 @@
 <script lang="ts">
   import {ui,t,changeCircle} from './session.svelte'
   import Comms from './Comms.svelte'
-  import type {WaitingView} from './waiting'
+  import {hostWaitingSeat,type WaitingView} from './waiting'
   let {watch,toggleChat}:{watch:WaitingView,toggleChat:()=>void}=$props()
+  const local=$derived(watch.id===hostWaitingSeat)
+  const exitLabel=$derived(t(ui.hosting?'endRoom':local?'mainMenu':'leaveRoom'))
   const self=$derived(ui.outside.find(p=>p.id===watch.id))
 </script>
 <div class="spectator">
@@ -23,7 +25,8 @@
     </div>
     <div>
       <button id="switch-circle" class={{gold:!watch.queued}} onclick={changeCircle}>{t(watch.queued?'cancelQueue':watch.lobby?'joinTheTable':'joinNextMatch')}</button>
-      <button id="leave" class="danger" aria-label={t('leaveRoom')} onclick={()=>location.reload()}>
+      <button id="leave" class="danger" aria-label={exitLabel} title={exitLabel}
+        onclick={()=>{if(!ui.hosting||window.confirm(t('endingThisRoomDisconnectsEveryone')))location.reload()}}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/></svg>
       </button>
     </div>
@@ -31,9 +34,9 @@
   <footer>
     <div id="identity">
       <b>{self?.name}</b>
-      <span role="status">{t(watch.lobby?'sharedChat':'waitingRoomOnly')}</span>
+      {#if !local||ui.hosting}<span role="status">{t(watch.lobby?'sharedChat':'waitingRoomOnly')}</span>{/if}
     </div>
-    <div class="tools"><Comms {toggleChat}/></div>
+    {#if !local||ui.hosting}<div class="tools"><Comms {toggleChat}/></div>{/if}
   </footer>
 </div>
 <style>

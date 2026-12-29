@@ -1,5 +1,5 @@
 import {hunterNotice,updateHistory,type HistoryRow} from './history'
-import {pendingSeat,waitingSeat,waitingTable,type WaitingSeat,type WaitingView} from './waiting'
+import {guestSeat,hostWaitingSeat,pendingSeat,waitingSeat,waitingTable,type WaitingSeat,type WaitingView} from './waiting'
 import {availableProfile,defaultProfile,loadProfile,readProfile,sameName,storeProfile,type Profile} from './profiles'
 import {comparesPair,defaultDurations,setupError,type Setup,type Role} from './deck'
 import {Match,count,seats,openRoom,type View} from './match'
@@ -31,7 +31,8 @@ let scene:ReturnType<typeof createScene>
 let deadline=0
 const speechLevels=new Uint8Array(count),outgoingLevels=new Uint8Array(count)
 const yaws=seats.map(()=>0),pitches=[...yaws]
-const humans=()=>[0,...peers.keys()]
+let localWaiting:WaitingSeat|undefined
+const humans=()=>localWaiting?[...peers.keys()]:[0,...peers.keys()]
 
 // Only UI snapshots are reactive. The render loop, audio graph and peer links
 // retain their own mutable data, including high-frequency pose updates.
@@ -127,7 +128,7 @@ export function show(panel:Panel){
   ui.error='';ui.panel=panel
 }
 export function start(lobby=false){
-  if(guest||pending||!openRoom(ui.view.phase))return
+  if(guest||pending||ui.watch||!openRoom(ui.view.phase))return
   closePanel()
   if(ui.menu||game.phase!=='Lobby'){
     if(ui.menu&&lobby){voice.unlock();ui.hosting=true}
@@ -176,12 +177,13 @@ function assign(link:Link,id:number){
 }
 function roomProfile(profile:Profile,except?:number){
   const names=game.roster.filter(i=>i!==except).map(i=>game.names[i])
+  if(localWaiting&&!game.roster.includes(0))names.push(localWaiting.name)
   for(const p of waiting.values())names.push(p.profile.name)
   return availableProfile(profile,names)
 }
 function takeSeat(id:number){
-  const seat=seats.find(i=>!game.roster.includes(i))
-  if(game.phase!=='Lobby'||seat===undefined)return
+  const seat=guestSeat(game)
+  if(seat===undefined)return
   const person=waiting.get(id)!
   waiting.delete(id)
   assign(person.link,seat)
@@ -192,11 +194,18 @@ function takeSeat(id:number){
 function sitOutside(link:Link,queued:boolean,profile?:Profile,previous?:number){
   let id=count
   while(waiting.has(id))id++
-  if(id>=pendingSeat)return false
+  if(id>=hostWaitingSeat)return false
   assign(link,id)
   const choice=roomProfile(profile??waitingSeat(id),previous)
   waiting.set(id,{link,queued,profile:waitingSeat(id,choice)})
   return true
+}
+function leaveLocalWaiting(){
+  disconnectMic()
+  localWaiting=undefined
+  ui.watch=null
+  closePanel()
+  scene.reset()
 }
 function publish(){
   if(game.phase==='Lobby')for(const [id,person] of waiting)if(person.queued)takeSeat(id)
@@ -204,9 +213,12 @@ function publish(){
   const previous=ui.view
   if((game.phase==='Discussion'&&!previous.nightEvents.length&&previous.phase!=='Discussion')||
      (game.phase==='Night'&&!previous.dayEvents.length&&previous.phase!=='Night'))game.beginReport(ids)
-  receive(game.view(0,ids,ui.hosting))
   const outside=Array.from(waiting.values(),p=>p.profile)
   const table=waitingTable(game)
+  if(localWaiting){
+    outside.push(localWaiting)
+    enterWaiting({...table,id:localWaiting.id,queued:false})
+  }else receive(game.view(0,ids,ui.hosting))
   const snapshot=JSON.stringify([table,outside,Array.from(waiting.values(),p=>p.queued)])
   if(lastWaiting!==snapshot){
     lastWaiting=snapshot
@@ -347,17 +359,30 @@ export function choose(value:number){
   submit({vote:value,token:view.token})
 }
 export function changeCircle(){
-  if(!guest)return
-  if(ui.watch)guest.send({queue:!ui.watch.queued})
-  else{
-    if(ui.view.phase!=='Lobby'&&!window.confirm(t('confirmLeaveTable')))return
+  if(ui.watch){
+    if(guest)guest.send({queue:!ui.watch.queued})
+    else if(localWaiting&&game.phase==='Lobby'){
+      leaveLocalWaiting()
+      game.configure(humans(),game.setup)
+      publish()
+    }
+    return
+  }
+  if(ui.view.phase!=='Lobby')return
+  if(guest){
     disconnectMic()
     guest.send({leaveTable:true})
+    return
   }
+  localWaiting=waitingSeat(hostWaitingSeat,{...game.looks[0],name:game.names[0]})
+  game.configure(humans(),game.setup)
+  publish()
 }
 export function chat(text:string){
   if(ui.watch){
-    if(text.trim())guest?.send({chat:text.trim(),lobby:ui.watch.lobby})
+    if(!text.trim())return
+    if(guest)guest.send({chat:text.trim(),lobby:ui.watch.lobby})
+    else if(localWaiting&&ui.hosting)waitingChat(localWaiting,text)
     return
   }
   if(text.trim())submit({chat:text.trim(),token:ui.view.token})
@@ -370,7 +395,7 @@ function submit(data:Input){guest?guest.send(data):handle(0,data)}
 function publishAction(actor:number,token:number){
   if(game.token!==token){publish();return}
   const ids=humans()
-  if(game.seesMotion(0,actor))receive(game.view(0,ids,ui.hosting))
+  if(!localWaiting&&game.seesMotion(0,actor))receive(game.view(0,ids,ui.hosting))
   for(const [id,peer] of peers)if(game.seesMotion(id,actor))peer.send({view:game.view(id,ids,true)})
 }
 function handle(i:number,data:Input){
@@ -386,7 +411,7 @@ function handle(i:number,data:Input){
   }
   if(data.profile!==undefined){
     const profile=readProfile(data.profile)
-    const ok=!!profile&&![...waiting.values()].some(p=>sameName(p.profile.name,profile.name))&&game.setProfile(i,profile)
+    const ok=!!profile&&!(localWaiting&&sameName(localWaiting.name,profile.name))&&![...waiting.values()].some(p=>sameName(p.profile.name,profile.name))&&game.setProfile(i,profile)
     if(ok)publish()
     if(i===0){
       if(ok)remember(profile)
@@ -420,7 +445,7 @@ function handle(i:number,data:Input){
   if(validSignal(data.signal)&&(game.alive[i]||game.isNight)){
     const {kind,period}=data.signal
     for(const {link} of waiting.values())link.send({id:i,signal:{kind,period}})
-    if(i!==0&&game.seesMotion(0,i))scene.gesture(i,kind,period)
+    if(i!==0&&(localWaiting||game.seesMotion(0,i)))scene.gesture(i,kind,period)
     for(const [viewer,peer] of peers)if(viewer!==i&&game.seesMotion(viewer,i))peer.send({id:i,token:game.token,signal:{kind,period}})
   }else if(data.point!=null?game.point(i,data.point,data.token):data.vote!=null&&game.choose(i,data.vote,data.token,humans())){
     publishAction(i,data.token)
@@ -428,13 +453,13 @@ function handle(i:number,data:Input){
     const channel=game.channel(i)
     const line='['+channel+'] '+game.names[i]+': '+data.chat.slice(0,200)
     if(game.phase==='Lobby')for(const p of waiting.values())p.link.send({line})
-    if(game.sameChannel(0,i))addLine(line)
+    if(localWaiting||game.sameChannel(0,i))addLine(line)
     for(const [id,peer] of peers)if(game.sameChannel(id,i))peer.send({line})
   }
 }
 function audioView(){
   const watch=ui.watch
-  return watch?{allowed:true,online:true,id:watch.id,token:watch.lobby?0:1,channel:'Everyone' as const}:ui.view
+  return watch?{allowed:!!guest||ui.hosting,online:!!guest||ui.hosting,id:watch.id,token:watch.lobby?0:1,channel:'Everyone' as const}:ui.view
 }
 function syncMic(){
   ui.mic.enabled=!!voice.mic?.enabled
@@ -482,13 +507,15 @@ function handleWaiting(id:number,data:{queue?:boolean,chat?:string,lobby?:boolea
     person.queued=data.queue
     publish()
   }else if(typeof data.chat==='string'&&data.lobby===(game.phase==='Lobby')){
-    const line='['+(data.lobby?'Everyone':'Waiting room')+'] '+person.profile.name+': '+data.chat.slice(0,200)
-    for(const p of waiting.values())p.link.send({line})
-    if(data.lobby){
-      addLine(line)
-      for(const peer of peers.values())peer.send({line})
-    }
+    waitingChat(person.profile,data.chat)
   }
+}
+function waitingChat(profile:WaitingSeat,text:string){
+  const lobby=game.phase==='Lobby'
+  const line='['+(lobby?'Everyone':'Waiting room')+'] '+profile.name+': '+text.slice(0,200)
+  for(const p of waiting.values())p.link.send({line})
+  if(lobby)addLine(line)
+  if(lobby)for(const peer of peers.values())peer.send({line})
 }
 function enterWaiting(watch:WaitingView){
   if(!ui.watch||watch.lobby!==ui.watch.lobby){
@@ -507,7 +534,7 @@ function enterWaiting(watch:WaitingView){
   ui.watch=watch
   ui.menu=true
   // Build the scene locally from the spectator roster, never a participant's private view.
-  const view=game.view(0,[],false)
+  const view=new Match().view(0,[],false)
   view.id=-1
   view.phase=watch.night?'Night':'Lobby'
   view.isNight=watch.night
@@ -521,7 +548,7 @@ function enterWaiting(watch:WaitingView){
   }
   ui.view=view
   scene.customize(view)
-  voice.gate(audioView());voice.update(null,yaws);syncMic()
+  voice.gate(audioView());voice.update(guest?null:game,yaws);syncMic()
 }
 export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,preferWaiting=false){
   if((!ui.hosting&&ui.panel!=='connect')||pending||guest)return
@@ -545,8 +572,8 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
     if(host){
       if(pending===link&&data.enter===true){
         const profile=readProfile(data.profile)
-        const free=seats.find(i=>!game.roster.includes(i))
-        if(!data.wait&&game.phase==='Lobby'&&free!==undefined){
+        const free=guestSeat(game)
+        if(!data.wait&&free!==undefined){
           assign(link,free);peers.set(free,link);game.configure(humans(),game.setup)
           const choice=profile??{name:game.names[free],...game.looks[free]}
           game.setProfile(free,roomProfile(choice,free))
@@ -560,6 +587,7 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
       if(id===undefined)return
       if(id>=count)handleWaiting(id,raw as Input)
       else if(data.leaveTable===true){
+        if(game.phase!=='Lobby')return
         if(!sitOutside(link,false,{...game.looks[id],name:game.names[id]},id))return
         peers.delete(id);game.disconnect(id,humans());publish()
       }else handle(id,raw as Input)
@@ -633,33 +661,35 @@ function decode(frame:Uint8Array,i:number,k:number){
   pitches[i]=(frame[k+1]-128)*.68/127
 }
 function tick(){
-  if(ui.watch){voice.update(null,yaws);return}
-  if(ui.menu)return
+  if(ui.watch&&guest){voice.update(null,yaws);return}
+  if(ui.menu&&!localWaiting)return
   if(!guest&&game.tick(humans()))publish()
   ui.seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000))
   const state=ui.view
-  if(!state.online)return
+  if(!state.online&&!ui.hosting)return
   const active=voice.update(guest?null:game,yaws)
   if(guest)return
   outgoingLevels.fill(0)
   for(const i of active){
     const rms=voice.sources.get(i)!.level
+    if(i>=count)continue
     outgoingLevels[i]=Math.min(255,Math.round(570*Math.sqrt(rms)))
   }
+  if(localWaiting)return
   speechLevels.set(outgoingLevels)
-  for(const i of active)if(!game.canHear(0,i))speechLevels[i]=0
+  for(const i of active)if(i<count&&!game.canHear(0,i))speechLevels[i]=0
 }
 
 // Reuse the 15 Hz voice levels between head updates.
 function sendMotion(){
   const state=ui.view
-  if(ui.menu||ui.watch||!state.online)return
+  if(!localWaiting&&(ui.menu||!state.online))return
   if(guest){
     if(state.isNight||state.alive[state.id])
       guest.fast(posePacket(state.token,yaws[state.id],pitches[state.id]))
   }else{
     if(waiting.size){
-      const frame=spectatorPacket(state.isNight,state.humans,yaws,pitches)
+      const frame=spectatorPacket(game.isNight,state.humans,yaws,pitches)
       for(const {link} of waiting.values())link.fast(frame)
     }
     for(const [id,link] of peers)

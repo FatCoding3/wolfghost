@@ -378,7 +378,6 @@ export const messages={
   switchView:'Switch view',
   sharedChat:'Shared chat',
   waitingRoomOnly:'Waiting room only',
-  confirmLeaveTable:'Leaving the table forfeits your seat for this match. Continue?',
   Overview:'Overview',
   rearView:'Rear view',
   'Waiting room':'Waiting room',

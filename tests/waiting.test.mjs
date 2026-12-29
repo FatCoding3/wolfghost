@@ -2,7 +2,7 @@ import {startPlaying} from './start-playing.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Match,count} from '../match.ts'
-import {pendingSeat,roomCanHear,waitingTable,waitingSeat} from '../waiting.ts'
+import {guestSeat,hostWaitingSeat,pendingSeat,roomCanHear,waitingTable,waitingSeat} from '../waiting.ts'
 import {spectatorPacket,roomPacket,readMotion} from '../poses.ts'
 import {validProfile} from '../profiles.ts'
 
@@ -59,4 +59,20 @@ test('a guest keeps their character when a name needs a temporary suffix',async(
   assert.deepEqual(profile,original)
   const long={...profile,name:'1234567890123456'}
   assert.ok(validProfile(availableProfile(long,[long.name])))
+})
+
+test('guests take the next free seat before play, reserving seat zero for the host',()=>{
+  const game=new Match()
+  game.configure([0],{...game.setup,bots:count-2})
+  assert.equal(guestSeat(game),1)
+  game.configure([0,1],game.setup)
+  assert.equal(guestSeat(game),undefined)
+  game.configure([1],game.setup)
+  assert.equal(guestSeat(game),undefined)
+  game.configure([],game.setup)
+  assert.equal(guestSeat(game),1)
+  game.phase='Night'
+  assert.equal(guestSeat(game),undefined)
+  assert.equal(roomCanHear(game,hostWaitingSeat,1),false)
+  assert.equal(roomCanHear(game,hostWaitingSeat,count),true)
 })

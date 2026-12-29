@@ -1298,7 +1298,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         layout=ring
       }
       const anchor=watching&&!overview?follow:watching?0:v.id
-      const seatAngle=ring.indexOf(anchor)*tau/ring.length
+      const seatAngle=overview?0:ring.indexOf(anchor)*tau/ring.length
       cam.position.copy(people[anchor].root.position);cam.position.y=1.72
       const third=watching||prefs.cameraView!=='First person'&&!menu
       const front=watching?!overview&&showFront:third&&prefs.cameraView==='Front view'

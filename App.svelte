@@ -1,7 +1,7 @@
 <script lang="ts">
   import {onMount} from 'svelte'
   import {invitation,stopInvitation} from './invitation.svelte'
-  import {t,ui,arrows,aimSecondaryAction,initialize,applySettings,applyMix,show,panelKeys,dismissPanel,press,start,connect} from './session.svelte'
+  import {t,ui,changeCircle,arrows,aimSecondaryAction,initialize,applySettings,applyMix,show,panelKeys,dismissPanel,press,start,connect} from './session.svelte'
   import {plannedSize,ready,setupError} from "./deck"
   import {count,openRoom} from './match'
   import {cameraSteps,cameraViews} from './settings'
@@ -313,6 +313,13 @@
       {/if}
       <div class="tools">
         {#if s.online}<Comms {toggleChat}/>{/if}
+        {#if lobby}
+          <button id="waiting-room" aria-label={t('enterWaitingRoom')} title={t('enterWaitingRoom')} onclick={changeCircle}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+            </svg>
+          </button>
+        {/if}
         {#if !lobby&&ui.panel!=='secondaryAction'&&ui.panel!=='confirm'&&ui.panel!=='heal'}
           <SkipButton/>
         {/if}
