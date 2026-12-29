@@ -12,11 +12,12 @@
   import Help from './Help.svelte'
   import Profile from './Profile.svelte'
   import ReportCard from './ReportCard.svelte'
+  import Results from './Results.svelte'
   import NightReport from './NightReport.svelte'
   import RoleReveal from './RoleReveal.svelte'
   import Settings from './Settings.svelte'
   import Connection from './Connection.svelte'
-  const titles={prediction:'predictionResult',history:'eventHistory',hunterNotice:'Hunter shot',report:'nightReport',role:'yourRole',secondaryAction:'holyWater',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"gameSettings",settings:'Settings',help:'howToPlay',disconnected:'hostDisconnected',connect:'Connect'} as const
+  const titles={results:'matchResults',prediction:'predictionResult',history:'eventHistory',hunterNotice:'Hunter shot',report:'nightReport',role:'yourRole',secondaryAction:'holyWater',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"gameSettings",settings:'Settings',help:'howToPlay',disconnected:'hostDisconnected',connect:'Connect'} as const
   let panel:HTMLDialogElement
   let s=$derived(ui.view)
   let mandatory=$derived(ui.panel==='prediction'||ui.panel==='report'||ui.panel==='heal'||s.phase==='Reveal')
@@ -33,11 +34,13 @@
   })
   onMount(()=>panel.showModal())
 </script>
-<dialog class={{utility:ui.panel==='connect'||ui.panel==='disconnected'}} bind:this={panel} closedby={mandatory?'none':'closerequest'} oncancel={dismiss} aria-label={t(ui.panel==='report'&&s.dayEvents.length?'dayReport':ui.panel==='secondaryAction'?secondaryLabel(s):ui.panel?titles[ui.panel]:'Menu')}>
-  {#if ui.panel!=='confirm'&&ui.panel!=='secondaryAction'&&!mandatory}
+<dialog class={{results:ui.panel==='results',utility:ui.panel==='connect'||ui.panel==='disconnected'}} bind:this={panel} closedby={mandatory?'none':'closerequest'} oncancel={dismiss} aria-label={t(ui.panel==='report'&&s.dayEvents.length?'dayReport':ui.panel==='secondaryAction'?secondaryLabel(s):ui.panel?titles[ui.panel]:'Menu')}>
+  {#if ui.panel!=='results'&&ui.panel!=='confirm'&&ui.panel!=='secondaryAction'&&!mandatory}
     <button id="close" class="close" aria-label={t('Close')} onclick={dismiss}></button>
   {/if}
-  {#if ui.panel==='history'}
+  {#if ui.panel==='results'}
+    <Results/>
+  {:else if ui.panel==='history'}
     <History/>
   {:else if ui.panel==='hunterNotice'}
     <section class="hunter-notice">
@@ -79,6 +82,8 @@
 </dialog>
 
 <style>
+  dialog.results{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:0;background:transparent}
+  dialog.results::backdrop{background:transparent}
   :global(dialog:has(.hunter-notice)){width:min(390px,94vw);border-color:#caa36e;background:linear-gradient(145deg,#22314a,#10192c)}
   .hunter-notice{text-align:center}
   .hunter-notice img{width:clamp(48px,11vh,80px)}

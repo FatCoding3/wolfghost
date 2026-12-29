@@ -1,6 +1,7 @@
 import type {Role} from './deck.ts'
 
 export const messages={
+  matchResults:'Match results',
   Hound:'Hound',
   houndFirstNight:'Starting on night two, you can track the previous night’s encounters.',
   trailResult:'Last night’s tracks',

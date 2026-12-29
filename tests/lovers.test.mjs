@@ -51,6 +51,7 @@ test('a paired Jester loses the exile victory, including with another independen
 
 test('a Jester and a wolf win only together as the last two, even after all pack allies die',()=>{
   const g=pair('Jester','Werewolf')
+  assert.equal(view(g,3).results,undefined)
   g.disconnect(2,[0,1,3,4])
   g.disconnect(3,[0,1,4])
   assert.equal(g.phase,'Night')
@@ -61,6 +62,13 @@ test('a Jester and a wolf win only together as the last two, even after all pack
   assert.ok(finished(g.phase)&&openRoom(g.phase))
   assert.equal(translate('vi',g.phase),'Phe tình nhân thắng')
   assert.equal(view(g,0).winner,-1)
+  const results=view(g,3).results
+  assert.deepEqual(results.map(p=>p.id),ids)
+  assert.deepEqual(results.filter(p=>p.won),[
+    {id:0,role:'Jester',side:'Lovers team',partner:1,won:true},
+    {id:1,role:'Werewolf',side:'Lovers team',partner:0,won:true}
+  ])
+  assert.deepEqual(results,view(g,0).results)
 })
 
 test('a living mixed pair blocks village victory and a paired wolf does not count for parity',()=>{
@@ -94,10 +102,12 @@ test('same-team lovers keep ordinary victory and an unrelated Jester keeps the e
   assert.equal(view(g,0).inLoversTeam,false)
   g.disconnect(2,[0,1,3,4])
   assert.equal(g.phase,'Village wins')
+  assert.deepEqual(view(g,3).results[0],{id:0,role:'Villager',side:'Village team',partner:1,won:true})
   const other=pair('Villager','Seer',['Werewolf','Jester'])
   advance(other)
   exile(other,3)
   assert.equal(other.phase,'Jester wins')
+  assert.deepEqual(view(other,0).results.filter(p=>p.won).map(p=>p.id),[3])
 })
 
 test('a Hunter still gets a final shot before the Lovers win',()=>{

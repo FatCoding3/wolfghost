@@ -942,6 +942,7 @@ function landscape(scene:T.Scene,treePlane:T.Plane){
     m.add(new T.DodecahedronGeometry(),0x49607a,x,0,z,w,h,.5)
     m.add(new T.DodecahedronGeometry(),0xe2f2ff,x,h*.46,z,w*.91,h*.63,.46)
   }
+  const rocks=m.mesh(scene)
   for(let i=0;i<13;i++){
     const a=i*tau/13
     m.add(new T.DodecahedronGeometry(),0x696071,Math.sin(a)*1.06,.145,Math.cos(a)*1.06,.31,.24,.31,0,a)
@@ -964,7 +965,10 @@ function landscape(scene:T.Scene,treePlane:T.Plane){
   sparks.setAttribute('position',new T.BufferAttribute(coords,3))
   scene.add(new T.Points(sparks,new T.PointsMaterial({color:0xffbf4d,size:.029})))
   const fireRed=new T.Color(0xff5833)
-  return (t:number,night:boolean)=>{
+  return (t:number,night:boolean,celebrating=false)=>{
+    // Open a longer clearing behind the fire for the second arc.
+    treePlane.constant=celebrating?-20:7.8
+    rocks.visible=!celebrating
     const blend=winter(t,night)
     light.color.setHex(0xffb879).lerp(fireRed,blend)
     light.distance=14-6.5*blend
@@ -979,6 +983,40 @@ function landscape(scene:T.Scene,treePlane:T.Plane){
   }
 }
 export type LobbyName={button:HTMLButtonElement,top:number,bottom:number}
+export type ResultStage={
+  seats:{id:number,front:boolean,label:HTMLElement}[]
+  camera:{x:number,y:number,zoom:number}
+}
+
+// Seats are fixed in world space. Only the camera and projected tags move.
+function seatResults(results:ResultStage,people:ReturnType<typeof avatar>[]){
+  for(const person of people){
+    person.label.hidden=true
+    person.root.visible=false
+  }
+  for(const front of [true,false]){
+    const row=results.seats.filter(seat=>seat.front===front)
+    const spacing=front?2.55:row.length<6?3.9:2.1
+    // Grow each arc as seats are added so its ends stay clear of the other row.
+    const half=(row.length-1)*spacing/2
+    const bow=front?Math.max(1.35,.33*half):3.5
+    const radius=Math.max(front?6:12,half*half/(2*bow))
+    row.forEach(({id},index)=>{
+      const person=people[id]
+      const {root,head,body,spirit}=person
+      const angle=(index*spacing-half)/radius
+      const z=(front?-2.65:-14)+radius*(1-Math.cos(angle))
+      root.position.set(radius*Math.sin(angle),.012,z)
+      root.rotation.y=-angle*.82
+      root.visible=body.visible=head.visible=true
+      spirit.visible=false
+      person.setSilhouette(true,false)
+      person.setObstructing(!front)
+      person.pose(undefined,0,true)
+    })
+  }
+}
+
 export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
   const controller=new AbortController()
   const listen={signal:controller.signal}
@@ -1002,6 +1040,28 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
   }))
   feet.rotation.x=-Math.PI/2
   scene.add(feet)
+  // Soft contact shadows on the snow, shared by the whole group.
+  const disc=new T.CircleGeometry(1.52,32)
+  const shade=new Float32Array(disc.attributes.position.count*4)
+  shade[3]=.52
+  disc.setAttribute('color',new T.BufferAttribute(shade,4))
+  const shadows=new T.InstancedMesh(disc,new T.MeshBasicMaterial({
+    transparent:true,vertexColors:true,depthWrite:false
+  }),seats.length)
+  shadows.visible=false
+  scene.add(shadows)
+  const laurels=new T.InstancedMesh(mergeGeometries([
+    new T.RingGeometry(.92,.97,64),new T.RingGeometry(1.025,1.04,64)
+  ]),new T.MeshBasicMaterial({color:0xffce65}),seats.length)
+  laurels.visible=false
+  scene.add(laurels)
+  const resultCam=new T.PerspectiveCamera(52,1,.06,100)
+  const resultLight=new T.DirectionalLight(0xffe3b3,1.9)
+  resultLight.position.set(-.3,.15,1)
+  resultLight.visible=false
+  scene.add(resultLight)
+  let resultLayout:ResultStage|undefined
+  let winnerCount=0
   let layout:number[]|undefined
   let desired=0,tilt=0,yaw=0,pitch=0,prev=0,last=-1
   let drag:number[]|undefined
@@ -1077,6 +1137,8 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
     },
     dispose(){
       controller.abort()
+      shadows.dispose()
+      laurels.dispose()
       people.forEach(p=>p.label.remove())
       scene.traverse(obj=>{
         if(obj instanceof T.Mesh||obj instanceof T.Points){
@@ -1113,7 +1175,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         layout=undefined
       }
     },
-    render(ms:number,v:View,yaws:number[],pitches:number[],speechLevels:Uint8Array,menu:boolean,preview=-1,follow:number|null=null,showFront=false,lobbyName?:LobbyName,reportOpen=false){
+    render(ms:number,v:View,yaws:number[],pitches:number[],speechLevels:Uint8Array,menu:boolean,preview=-1,follow:number|null=null,showFront=false,lobbyName?:LobbyName,reportOpen=false,results?:ResultStage){
       const dt=Math.min(.06,(ms-prev)*.001),t=ms*.001
       prev=ms
       if(snapped>=0&&!selectable(v,snapped))snapped=-1
@@ -1123,10 +1185,79 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         yaw+=(desired-yaw)*(1-Math.exp(-20*dt));pitch+=(tilt-pitch)*(1-Math.exp(-20*dt))
       }
       const night=v.isNight
-      darkness.value=environment(t,night)
+      darkness.value=environment(t,night,!!results)
       const watching=follow!==null
       const overview=follow===-1
       feet.visible=false
+      if(results){
+        if(resultLayout!==results){
+          resultLayout=results
+          winnerCount=results.seats.filter(s=>s.front).length
+          resultLight.visible=true
+          layout=undefined
+          seatResults(results,people)
+          const matrix=new T.Matrix4().makeRotationX(-Math.PI/2)
+          laurels.visible=shadows.visible=true
+          laurels.count=0
+          shadows.count=results.seats.length
+          results.seats.forEach(({id,front},i)=>{
+            const {x,z}=people[id].root.position
+            shadows.setMatrixAt(i,matrix.setPosition(x,.016,z))
+            if(front)laurels.setMatrixAt(laurels.count++,matrix.setPosition(x,.023,z))
+          })
+          laurels.instanceMatrix.needsUpdate=true
+          laurels.computeBoundingSphere()
+          shadows.instanceMatrix.needsUpdate=true
+          shadows.computeBoundingSphere()
+        }
+        const camera=results.camera
+        const baseFocal=innerHeight/(2*Math.tan(resultCam.fov*Math.PI/360))
+        const retreat=Math.max(0,winnerCount-5)*1.7
+        const seatWidth=2.55*baseFocal/(retreat+9.1)
+        resultCam.position.set(0,6.8,5.5)
+        resultCam.lookAt(0,2.48,-3)
+        resultCam.translateZ(retreat)
+        resultCam.updateMatrixWorld()
+        // Frame the projected ends of both arcs, including room for labels.
+        let extent=0
+        for(const {id} of results.seats){
+          point.copy(people[id].root.position)
+          point.y=2.7
+          point.applyMatrix4(resultCam.matrixWorldInverse)
+          extent=Math.max(extent,(Math.abs(point.x)+1.25)*baseFocal/-point.z)
+        }
+        const fit=(innerWidth-40)/(2*extent)
+        const minimum=Math.min(66,innerWidth/3)/seatWidth
+        resultCam.zoom=camera.zoom*Math.max(minimum,Math.min(1,fit))
+        const focal=baseFocal*resultCam.zoom
+        camera.x=clamp(camera.x,extent*resultCam.zoom)
+        camera.y=clamp(camera.y,innerHeight*.38*camera.zoom)
+        resultCam.setViewOffset(innerWidth,innerHeight,camera.x,camera.y,innerWidth,innerHeight)
+        for(const {id,label,front} of results.seats){
+          const {root,head,animal}=people[id]
+          head.rotation.set(-.15+.05*Math.sin(t*1.7+id),.14*Math.sin(t+id*2),0)
+          head.position.y=1.72+.02*Math.sin(t*2+id)
+          point.copy(root.position)
+          point.y+=animal==='Rabbit'||animal==='Deer'?2.82:2.51
+          point.project(resultCam)
+          const x=(1+point.x)*innerWidth/2,y=(1-point.y)*innerHeight/2
+          const spacing=front?seatWidth*resultCam.zoom:2.1*focal/(retreat+19.3)
+          const scale=Math.min(1,Math.max(.68,spacing/(front?142:82)))
+          label.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-100%) scale('+scale+')'
+          label.style.transformOrigin='bottom center'
+          label.style.setProperty('--width',Math.max(36,spacing*.92/scale)+'px')
+        }
+        if(scene.fog instanceof T.FogExp2)scene.fog.density*=6.4/(10+retreat)
+        treePlane.normal.set(0,0,-1)
+        renderer.render(scene,resultCam)
+        return
+      }
+      if(resultLayout){
+        resultLayout=undefined
+        resultLight.visible=false
+        laurels.visible=shadows.visible=false
+        for(const person of people)person.label.classList.remove('ghost')
+      }
       if(menu&&!watching){
         // Leave the fire at the origin and frame just the editable avatar on its right.
         layout=undefined

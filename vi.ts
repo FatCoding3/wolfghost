@@ -1,6 +1,7 @@
 import type * as en from './en.ts'
 
 export const messages={
+  matchResults:'Kết quả ván đấu',
   Hound:'Cẩu nhân',
   houndFirstNight:'Từ đêm thứ hai, bạn có thể tìm dấu vết của đêm trước.',
   trailResult:'Dấu vết đêm trước',

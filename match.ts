@@ -600,7 +600,16 @@ export class Match {
     if(publicChoices)for(const [actor,target] of this.choices)actions[actor]=target
     const participants=this.skipParticipants(humans)
     const visibleSkips=visibleMotion.filter(actor=>this.skips.has(actor))
-    return {id:i,waitingForReady:this.phase==='Reveal'?[...this.waitingForReady]:undefined,names:[...this.names],looks:[...this.looks],visibleMotion,actions,visibleSkips,canSkip:participants.includes(i),skipping:this.skips.has(i),nightStep:this.nightStep,isNight:this.isNight,couple,partner,linkedDeath:shooting?-1:this.linkedDeath,
+    const results=finished(this.phase)?this.roster.map(id=>{
+      const role=this.roles[id]
+      const side=team(role,this.loverRole(id))
+      const partner=this.lovers.includes(id)?this.lovers.find(j=>j!==id):undefined
+      const won=side==='Independent'?id===this.winner:
+        side==='Lovers team'?this.phase==='Lovers win':
+        side==='Wolf team'?this.phase==='Wolves win':this.phase==='Village wins'
+      return {id,role,side,partner,won}
+    }):undefined
+    return {id:i,results,waitingForReady:this.phase==='Reveal'?[...this.waitingForReady]:undefined,names:[...this.names],looks:[...this.looks],visibleMotion,actions,visibleSkips,canSkip:participants.includes(i),skipping:this.skips.has(i),nightStep:this.nightStep,isNight:this.isNight,couple,partner,linkedDeath:shooting?-1:this.linkedDeath,
       dayEvents:this.phase==='Night'||finished(this.phase)?this.dayEvents:[],
       nightEvents:this.daytime()||finished(this.phase)||
         (shooting&&!this.isNight)?this.nightEvents:[],
@@ -739,6 +748,7 @@ export class Match {
       if(this.linkedDeath>=0)this.dayEvents.push({kind:'heartbreak',target:this.linkedDeath})
       news=translate('en','nameWasExiledRole',this.names[id],this.roles[id])
       if(this.roles[id]==='Jester'&&!this.inLoversTeam(id)){
+        this.winner=id
         this.enter('Jester wins',news,0)
         return
       }

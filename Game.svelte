@@ -143,6 +143,7 @@
 </section>
 {#if ui.locked&&ui.settings.cameraView!=='Front view'}<div id="aim" class={{lock:locked}}></div>{/if}
 <div id="controls" hidden={ui.panel==='secondaryAction'||ui.panel==='confirm'||ui.panel==='ballot'||ui.panel==='heal'}>
+  {#if s.results}<button class="results" onclick={()=>show('results')}>{t('matchResults')}</button>{/if}
   {#if secondary.length}
     <button class="water-action" aria-keyshortcuts={panelKeys.secondaryAction} data-mouse={t('rightClick')} disabled={!secondary.includes(ui.target)} onclick={aimSecondaryAction}>
       {t(secondaryLabel(s))}{secondary.includes(ui.target)?' · '+s.names[ui.target]:''}
@@ -168,6 +169,7 @@
   {/if}
 </div>
 <style>
+  .results{display:block;margin:0 auto 6px}
   .detained img{width:26px;vertical-align:middle;margin-right:5px}
   .water-action{display:block;margin:0 auto 6px;padding:8px 14px}
   .result-banner{position:fixed;inset:clamp(10px,4vh,44px) 0 auto;margin:0 auto;max-width:min(90vw,520px);

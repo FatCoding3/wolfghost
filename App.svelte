@@ -194,7 +194,7 @@
 <ButtonLabel/>
 <svelte:window onfocus={restoreLook} onwheel={zoom} onkeydown={keydown} onkeyup={e=>{if(e.key.toUpperCase()==='M')press(false)}} onblur={()=>{press(false);release()}}/>
 <canvas bind:this={canvas} id="scene" aria-label={t('lookAroundTheCampfire')}></canvas>
-<div class={{home:ui.menu&&!ui.watch,lobby:!ui.menu&&lobby}}>
+<div hidden={ui.panel==='results'} class={{home:ui.menu&&!ui.watch,lobby:!ui.menu&&lobby}}>
   {#if ui.watch}
     <Waiting watch={ui.watch} {toggleChat}/>
   {:else}

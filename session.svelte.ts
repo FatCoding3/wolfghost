@@ -5,7 +5,7 @@ import {comparesPair,defaultDurations,setupError,type Setup,type Role} from './d
 import {Match,count,seats,openRoom,type View} from './match'
 import {normalPeriod,fastestPeriod,type Gesture} from './controls'
 import {motionHz,posePacket,roomPacket,spectatorPacket,readMotion} from './poses'
-import {createScene,type LobbyName} from './scene'
+import {createScene,type LobbyName,type ResultStage} from './scene'
 import {soundscape} from './sound'
 import {Voice} from './voice'
 import {loadSettings,saveSettings} from './settings'
@@ -13,7 +13,7 @@ import {Link} from './network'
 import {translate,roleCard,type TextKey} from './i18n'
 
 
-type Panel='prediction'|'history'|'hunterNotice'|'report'|'role'|'secondaryAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
+type Panel='results'|'prediction'|'history'|'hunterNotice'|'report'|'role'|'secondaryAction'|'profile'|'confirm'|'heal'|'ballot'|'deck'|'setup'|'settings'|'help'|'connect'|'disconnected'|null
 export const panelKeys:Partial<Record<NonNullable<Panel>,string>>={
   history:'J',settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',secondaryAction:'R'
 }
@@ -39,6 +39,7 @@ class Interface {
   settings=$state(loadSettings())
   profile=$state.raw<Profile>(loadProfile()??{...defaultProfile,name:translate(this.settings.language,'defaultName')})
   profileSaved=$state(true)
+  resultStage?:ResultStage
   lobbyName?:LobbyName
   playerVolumes=$state(seats.map(()=>100))
   playerMuted=$state(seats.map(()=>false))
@@ -252,6 +253,8 @@ function receive(view:View){
   if(ui.panel!=='prediction'&&(
     (view.nightEvents.length&&!old.nightEvents.length&&(old.phase==='Night'||old.phase==='Hunter shot'))||
     (view.dayEvents.length&&!old.dayEvents.length)))show('report')
+  if(ui.panel==='results'&&!view.results)closePanel()
+  if(view.results&&!old.results&&ui.panel!=='prediction'&&ui.panel!=='report')show('results')
   scene.customize(view)
   ui.view=view;ui.menu=false
   deadline=view.remaining?Date.now()+view.remaining:0
@@ -306,10 +309,12 @@ export function decideHeal(save:boolean){
 export function finishPrediction(){
   if(ui.panel!=='prediction')return
   if(ui.view.nightEvents.length)show('report')
+  else if(ui.view.results)show('results')
   else closePanel()
 }
 export function finishReport(){
   if(ui.panel!=='report')return
+  if(ui.view.results)return show('results')
   closePanel()
   if(ui.view.phase==='Discussion'||ui.view.phase==='Night')submit({readReport:true,token:ui.view.token})
 }
@@ -672,7 +677,7 @@ export function initialize(canvas:HTMLCanvasElement){
   function render(ms:number){
     if(!ui.menu||ui.watch||ms-previous>=32){
       previous=ms
-      scene.render(ms,ui.view,yaws,pitches,speechLevels,ui.menu,ui.panel==='confirm'?ui.confirmTarget:-1,ui.watch?ui.follow:null,ui.front,ui.lobbyName,ui.panel==='report')
+      scene.render(ms,ui.view,yaws,pitches,speechLevels,ui.menu,ui.panel==='confirm'?ui.confirmTarget:-1,ui.watch?ui.follow:null,ui.front,ui.lobbyName,ui.panel==='report',ui.resultStage)
     }
     frame=requestAnimationFrame(render)
   }
