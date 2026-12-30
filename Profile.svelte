@@ -70,7 +70,7 @@
   label,.caption{font-size:13px;color:#ffda9d;font-weight:600;padding:0}
   input{padding:8px 12px;font-size:16px;color:#fff;margin:4px 0 0}
   .caption{margin:10px 0 6px}
-  .animals,.colors{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  .animals,.colors{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
   .colors{grid-template-columns:repeat(8,1fr);gap:8px}
   button{margin:0}
   .animals button,.colors button{aspect-ratio:1;padding:0;min-width:0;width:100%}

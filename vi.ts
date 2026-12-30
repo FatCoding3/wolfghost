@@ -94,6 +94,7 @@ export const messages={
   Elephant:'Voi',
   Hippo:'Hà mã',
   Snake:'Rắn',
+  WhiteCat:'Mèo trắng',
   clickACardToAddIt:'Nhấn vào thẻ để thêm',
   clickACardToRemoveIt:'Nhấn vào thẻ để bỏ',
   addName:'Thêm {name}',

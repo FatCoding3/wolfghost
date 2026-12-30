@@ -94,6 +94,7 @@ export const messages={
   Elephant:'Elephant',
   Hippo:'Hippo',
   Snake:'Snake',
+  WhiteCat:'White Cat',
   clickACardToAddIt:'Click a card to add it',
   clickACardToRemoveIt:'Click a card to remove it',
   addName:'Add {name}',
