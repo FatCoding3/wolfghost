@@ -1,7 +1,7 @@
 <script lang="ts">
   import {onMount} from 'svelte'
   import {invitation,stopInvitation} from './invitation.svelte'
-  import {t,ui,changeCircle,arrows,aimSecondaryAction,initialize,applySettings,applyMix,show,panelKeys,dismissPanel,press,start,connect} from './session.svelte'
+  import {t,ui,changeCircle,arrows,aimSecondaryAction,initialize,applySettings,applyPlayerLevels,show,panelKeys,dismissPanel,press,start,connect} from './session.svelte'
   import {plannedSize,ready,setupError} from "./deck"
   import {count,openRoom} from './match'
   import {cameraSteps,cameraViews} from './settings'
@@ -66,7 +66,7 @@
     }
   })
   $effect(applySettings)
-  $effect(applyMix)
+  $effect(applyPlayerLevels)
   let revealing=$derived(s.phase==='Reveal')
   let playing=$derived(!ui.menu&&!revealing&&!openRoom(s.phase))
   let canLock=$derived(playing&&!ui.panel&&!ui.chatOpen)
@@ -353,6 +353,9 @@
     {t(ui.gesture.kind==='nod'?'nod':'shakeHead')}
   </div>
 {/if}
-{#if ui.chatOpen}<ChatSidebar byKey={chatByKey}/>{/if}
+{#if ui.chatOpen}
+  {#if ui.watch&&!ui.watch.lobby}<ChatSidebar table byKey={false}/>{/if}
+  <ChatSidebar byKey={chatByKey}/>
+{/if}
 <ResultBanner/>
 {#if ui.panel}<Panels/>{/if}

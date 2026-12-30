@@ -4,26 +4,31 @@
   import {chatLine} from './i18n'
   import {t,ui,chat} from './session.svelte'
 
-  let {byKey}:{byKey:boolean}=$props()
+  let {byKey,table=false}:{byKey:boolean,table?:boolean}=$props()
   let log:HTMLDivElement
-  let say:HTMLInputElement
+  let say=$state<HTMLInputElement>()
   let text=$state('')
   let s=$derived(ui.view)
   let allowed=$derived(!!ui.watch||s.allowed)
   let follow=true
   let current=$derived(chatStage(s,ui.watch))
-  let last=$derived(ui.messages.at(-1))
-  let pendingDivider=$derived(!sameStage(last?.stage,current))
+  let split=$derived(!!ui.watch&&!ui.watch.lobby)
+  let messages=$derived(table?ui.tableMessages:ui.messages)
+  let last=$derived(messages.at(-1))
+  let pendingDivider=$derived(!table&&!sameStage(last?.stage,current))
   let audience=$derived(ui.watch?(ui.watch.lobby?'Everyone':'Waiting room'):s.channel)
   // A private draft must never carry over to a different audience.
   $effect(()=>{if(audience)text=''})
 
   onMount(()=>{
+    if(table)return
     if(byKey)document.getElementById('chat')?.focus()
-    else if(matchMedia('(pointer:fine)').matches)say.focus()
+    else if(matchMedia('(pointer:fine)').matches)say?.focus()
   })
   $effect(()=>{
     const lineCount=last?.lines.length
+    const latest=log.lastElementChild
+    if(lineCount&&latest instanceof HTMLDetailsElement)latest.open=true
     if((pendingDivider||lineCount)&&follow)log.scrollTop=log.scrollHeight
   })
   function send(e:SubmitEvent){
@@ -32,7 +37,7 @@
     follow=true
     chat(text)
     text=''
-    say.focus()
+    say?.focus()
   }
 </script>
 
@@ -40,8 +45,8 @@
   <p><b>{message.slice(0,split)}</b> {message.slice(split).trimStart()}</p>
 {/snippet}
 
-{#snippet divider(stage:ChatStage)}
-  <div class={['divider',{night:stage.period==='nightName'}]}>
+{#snippet divider(stage:ChatStage,collapsible=false)}
+  <span class={['divider',{night:stage.period==='nightName'}]}>
     {#if stage.period}
       <svg viewBox="0 0 24 24" aria-hidden="true">
         {#if stage.period==='nightName'}
@@ -54,32 +59,45 @@
       {t(stage.period,String(stage.day))} ·
     {/if}
     {t(stage.title)}
-  </div>
+    {#if collapsible}
+      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m6 9 6 6 6-6"/>
+      </svg>
+    {/if}
+  </span>
 {/snippet}
 
-<aside id="chat-sidebar" aria-labelledby="chat-title">
+<aside class={{table,split}} id={table?'table-chat':'chat-sidebar'} aria-labelledby={table?'table-title':'chat-title'}>
   <div class="top">
-    <h2 id="chat-title">{t('Chat')}</h2>
+    {#if table}
+      <h2 id="table-title">{t('matchChat')}</h2>
+    {:else}
+    <h2 id="chat-title">{t(split?'Waiting room':'Chat')}</h2>
     <button class="close" aria-label={t('Close')} onclick={()=>ui.chatOpen=false}></button>
+    {/if}
   </div>
-  <div id="log" role="log" bind:this={log}
+  <div class="log" id={table?'table-log':'log'} role="log" bind:this={log}
     onscroll={()=>follow=log.scrollHeight-log.scrollTop-log.clientHeight<32}>
-    {#each ui.messages as group}
-      {@render divider(group.stage)}
-      {#each group.lines as line}
-        {@render chatRow(chatLine(ui.settings.language,line))}
-      {/each}
+    {#each messages as group (group)}
+      <details open>
+        <summary>{@render divider(group.stage,true)}</summary>
+        {#each group.lines as line}
+          {@render chatRow(chatLine(ui.settings.language,line))}
+        {/each}
+      </details>
     {/each}
     {#if pendingDivider}
       {@render divider(current)}
     {/if}
     {#if !last}<div class="empty">{t('noMessagesYet')}</div>{/if}
   </div>
+  {#if !table}
   <form onsubmit={send}>
     <input id="say" bind:this={say} bind:value={text} maxlength="200" autocomplete="off" disabled={!allowed}
       placeholder={allowed?t(byKey?'pressEnterToType':'Message'):t('chatPaused')} onfocus={()=>byKey=false} aria-label={t('Message')}/>
     <button class="gold" disabled={!allowed||!text.trim()}>{t('Send')}</button>
   </form>
+  {/if}
 </aside>
 
 <style>
@@ -87,15 +105,23 @@
     bottom:calc(var(--edge) + 58px);width:clamp(270px,29vw,380px);
     display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:linear-gradient(155deg,#1a2942f7,#091324f5);
     border:1px solid #ffd18b66;border-radius:18px;box-shadow:0 14px 36px #03081566}
+  .table{right:calc(3% + clamp(270px,29vw,380px) + 10px);grid-template-rows:auto minmax(0,1fr)}
+  .split .top{min-height:66px}
   .top,form{display:flex;align-items:center;gap:9px;padding:12px}
   .top{border-bottom:1px solid #ffffff1c}
   h2{font-size:21px;margin:0}
-  .divider{display:flex;align-items:center;gap:7px;margin:17px 0 12px;font-size:13px;font-weight:600;color:#ffda9d}
+  summary{list-style:none;cursor:pointer;border-radius:8px;touch-action:manipulation}
+  summary::-webkit-details-marker{display:none}
+  summary:focus-visible{outline:2px solid #fff4de}
+  @media(hover:hover){summary:hover{background:#ffffff0a}}
+  .divider{display:flex;align-items:center;gap:7px;min-height:44px;font-size:13px;font-weight:600;color:#ffda9d}
   .divider.night{color:#bbcbff}
   .divider::before,.divider::after{content:"";flex:1;height:1px;background:currentColor;opacity:.48}
-  .divider svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+  .divider svg{flex:none;width:16px;height:16px;margin:0;color:inherit;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+  .divider .chevron{width:18px;height:18px;stroke-width:2.2;stroke-linejoin:round}
+  details[open] .chevron{transform:rotate(180deg)}
   .top button{margin-left:auto}
-  #log{overflow:auto;overscroll-behavior:contain;padding:0 14px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+  .log{overflow:auto;overscroll-behavior:contain;padding:0 14px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
   p{margin:10px 0;-webkit-user-select:text;user-select:text}
   b{color:#ffda9d}
   .empty{min-height:65%;display:grid;place-items:center;color:#b1bdd1}
@@ -105,7 +131,18 @@
   @media(max-width:700px),(max-height:450px){
     aside{right:0;top:0;bottom:0;width:min(310px,88vw);border-radius:16px 0 0 16px}
   }
+  @media(max-width:700px),(max-height:450px){
+    .split{width:min(310px,49vw)}
+    .table{right:min(316px,50vw);border-radius:16px}
+    .split .top{min-height:48px;padding:6px 10px}
+    .split h2{font-size:17px}
+  }
+  @media(max-width:550px) and (min-height:451px){
+    .split{width:min(360px,100vw);top:44%}
+    .table{right:0;top:0;bottom:56%;border-radius:16px 0 0 16px}
+  }
   @media(prefers-reduced-motion:no-preference){
+    .chevron{transition:transform .2s ease}
     aside{animation:slide-in .16s ease-out}
     @keyframes slide-in{from{transform:translateX(24px);opacity:0}}
   }

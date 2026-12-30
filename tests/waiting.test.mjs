@@ -6,13 +6,13 @@ import {guestSeat,hostWaitingSeat,pendingSeat,roomCanHear,waitingTable,waitingSe
 import {spectatorPacket,roomPacket,readMotion} from '../poses.ts'
 import {validProfile} from '../profiles.ts'
 
-test('waiting room joins lobby voice, then separates in both directions throughout the match',()=>{
+test('waiting room joins lobby voice, then listens to the table without talking back',()=>{
   const match=new Match()
   const outer=count
   for(const phase of ['Lobby','Night','Discussion','Nomination','Voting','Hunter shot','Village wins','Lobby']){
     match.phase=phase
     assert.equal(roomCanHear(match,0,outer),phase==='Lobby')
-    assert.equal(roomCanHear(match,outer,0),phase==='Lobby')
+    assert.equal(roomCanHear(match,outer,0),match.allowed(0))
     assert.equal(roomCanHear(match,outer,outer+1),true)
     assert.equal(roomCanHear(match,0,1),match.canHear(0,1))
     assert.equal(roomCanHear(match,outer,outer),false)
@@ -78,6 +78,25 @@ test('guests take the next free seat before play, reserving seat zero for the ho
   assert.equal(guestSeat(game),1)
   game.phase='Night'
   assert.equal(guestSeat(game),undefined)
-  assert.equal(roomCanHear(game,hostWaitingSeat,1),false)
+  assert.equal(roomCanHear(game,hostWaitingSeat,1),game.allowed(1))
   assert.equal(roomCanHear(game,hostWaitingSeat,count),true)
+})
+
+test('waiting listeners hear living speakers and ghosts but never a silenced microphone',()=>{
+  const game=new Match()
+  game.phase='Discussion'
+  game.alive[0]=true
+  game.alive[1]=false
+  for(const listener of [count,hostWaitingSeat]){
+    assert.ok(roomCanHear(game,listener,0))
+    assert.ok(roomCanHear(game,listener,1))
+    assert.equal(roomCanHear(game,1,listener),false)
+    game.phase='Night'
+    game.roles[0]='Villager'
+    assert.equal(roomCanHear(game,listener,0),false)
+    assert.ok(roomCanHear(game,listener,1))
+    game.roles[0]='Werewolf'
+    assert.ok(roomCanHear(game,listener,0))
+    game.phase='Discussion'
+  }
 })

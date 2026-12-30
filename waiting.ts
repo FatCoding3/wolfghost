@@ -26,5 +26,6 @@ export function waitingTable(game:Match){
 export function roomCanHear(match:Match,listener:number,speaker:number){
   if(listener===speaker||listener>=pendingSeat||speaker>=pendingSeat)return false
   if(listener<count&&speaker<count)return match.canHear(listener,speaker)
-  return match.phase==='Lobby'||listener>=count&&speaker>=count
+  if(speaker<count)return match.allowed(speaker)
+  return listener>=count||match.phase==='Lobby'
 }

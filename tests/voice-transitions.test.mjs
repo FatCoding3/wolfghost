@@ -12,7 +12,7 @@ function setup(t){
   // Minimal audio graph with a continuously speaking remote participant.
   const node=()=>({connect(to){return to},disconnect(){},gain:{},pan:{setTargetAtTime(){}}})
   voice.context={createGain:node,createStereoPanner:node}
-  voice.buses.set(0,node())
+  voice.groupGains=[node(),node(),node()]
   voice.sources.set(1,{node:node(),meter:{getFloatTimeDomainData(samples){samples.fill(.3)}},level:0})
   const match=new Match()
   match.roles.fill('Villager')
@@ -118,4 +118,54 @@ test('push-to-talk stays pressed and daytime transitions keep their shorter paus
   advance(1000)
   assert.deepEqual(update(),[1])
   assert.equal(voice.mic.enabled,false)
+})
+
+test('host mixes three voice groups independently for a waiting guest',t=>{
+  const {voice,match,gate,update}=setup(t)
+  const listener=seats.length
+  match.alive[2]=true
+  match.enter('Discussion','',30)
+  gate()
+  voice.outputs.set(listener,{})
+  voice.buses.set(listener,voice.groupGains)
+  const gain={setTargetAtTime(v){this.value=v},setValueAtTime(v){this.value=v}}
+  voice.sources.set(2,{...voice.sources.get(1),element:{},node:{...voice.sources.get(1).node,gain,context:{currentTime:0}}})
+  voice.sources.set(listener+1,voice.sources.get(1))
+  voice.setPlayerLevels(seats.map(i=>i===2?50:100))
+  update()
+  // The host is a ghost and hears both players, but cannot hear the waiting guest.
+  const routes=()=>Array.from(voice.paths.values(),path=>path.group)
+  assert.deepEqual(routes(),[1,0,1,0,2])
+  assert.equal(gain.value,.5)
+  voice.setPlayerLevels(seats.map(i=>i===2?0:100))
+  update()
+  assert.equal(gain.value,0)
+  assert.deepEqual(routes(),[1,1,2])
+  voice.setPlayerLevels(seats.map(i=>i===2?50:100))
+  match.alive[2]=false
+  update()
+  assert.equal(gain.value,.5)
+  assert.deepEqual(routes().sort(),[1,1,1,1,2])
+})
+
+test('group sliders adjust local gain without changing outgoing levels',t=>{
+  const {voice}=setup(t)
+  const values=[]
+  voice.groupGains=Array.from({length:3},(_,i)=>({context:{currentTime:0},gain:{setTargetAtTime:v=>values[i]=v}}))
+  voice.setGroupVolumes({livingVolume:80,ghostVolume:30,waitingVolume:0})
+  assert.deepEqual(values,[.8,.3,0])
+})
+
+test('a spectator taking a seat keeps all three tracks but loses the old routing',t=>{
+  const {voice}=setup(t)
+  let stopped=0
+  const outputs=Array.from({length:3},()=>({stream:{getTracks:()=>[{stop:()=>stopped++}]}}))
+  const listener=seats.length
+  voice.outputs.set(listener,outputs)
+  voice.move(listener,3)
+  assert.equal(voice.outputs.get(3),outputs)
+  assert.equal(voice.outputs.has(listener),false)
+  assert.equal(stopped,0)
+  voice.remove(3)
+  assert.equal(stopped,3)
 })

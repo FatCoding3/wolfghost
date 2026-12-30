@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PlayerVolumes from './PlayerVolumes.svelte'
   import RoleNotes from './RoleNotes.svelte'
   import RoleArt from './RoleArt.svelte'
   import {invitation} from './invitation.svelte'
@@ -7,8 +8,8 @@
 </script>
 
 <section class="box">
-  <h3>{t(s.online?'Room':'Practice')}</h3>
-  {#if s.role!=='Undealt'}
+  <h3>{t(s.online||ui.hosting?'Room':'Practice')}</h3>
+  {#if !ui.watch&&s.role!=='Undealt'}
     <div class="private-role">
       <div><RoleArt role={s.role}/></div>
       <div>
@@ -30,9 +31,14 @@
   {#if ui.hosting&&invitation.status==='ready'}
     <p>{t('roomCode')} · <strong>{invitation.code}</strong> · {t('Waiting room')} · {ui.outside.length}</p>
   {/if}
+  {#if ui.hosting}
+    <h3>{t('playerVolumes')}</h3>
+    <small>{t('roomVolumeHint')}</small>
+    <PlayerVolumes/>
+  {/if}
   <div class="exit">
     {#if ui.hosting}<span>{t('endingThisRoomDisconnectsEveryone')}</span>{/if}
-    <button class={{danger:s.online}} onclick={()=>location.reload()}>{t(ui.hosting?'endRoom':s.online?'leaveRoom':'mainMenu')}</button>
+    <button class={{danger:s.online||ui.hosting}} onclick={()=>location.reload()}>{t(ui.hosting?'endRoom':s.online?'leaveRoom':'mainMenu')}</button>
   </div>
 </section>
 

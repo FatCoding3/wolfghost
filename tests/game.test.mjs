@@ -626,31 +626,14 @@ test('ghosts hear the village one way by day and only their group at night',()=>
   assert.ok(g.canHear(a,b))
 })
 
-import {speakerGain,validMix,volumeDefaults} from '../mixer.ts'
-test('personal mix follows living and ghost status and only adjusts the chosen speaker',()=>{
-  const mix={living:80,ghosts:30,players:seats.map(()=>100)}
-  mix.players[3]=50
-  assert.ok(validMix(mix))
-  assert.equal(speakerGain(mix,3,true,true),.5)
-  assert.equal(speakerGain(mix,3,false,true),.5)
-  assert.equal(speakerGain(mix,4,true,true),1)
-  assert.equal(speakerGain(mix,3,true,false),.4)
-  assert.equal(speakerGain(mix,3,false,false),.15)
-  assert.equal(speakerGain(mix,4,true,false),.8)
-  mix.players[3]=0
-  assert.equal(speakerGain(mix,3,true,true),0)
-  assert.equal(speakerGain(mix,3,true,false),0)
-  assert.equal(speakerGain(undefined,3,false,false),1)
-  for(const bad of [null,{}, {...mix,living:-5},{...mix,ghosts:101},{...mix,players:[10]}, {...mix,players:seats.map(()=>NaN)}])
-    assert.equal(validMix(bad),false)
-})
+import {volumeDefaults} from '../mixer.ts'
 test('old voice volume is kept while new audio levels load independently',()=>{
   const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
-  const saved={volume:35,master:0,livingVolume:70,ghostVolume:105,micVolume:null,music:'loud'}
+  const saved={volume:35,master:0,livingVolume:70,waitingVolume:45,ghostVolume:105,micVolume:null,music:'loud'}
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>JSON.stringify(saved)}})
   try{
     const settings=loadSettings()
-    const expected={...volumeDefaults,volume:35,master:0,livingVolume:70}
+    const expected={...volumeDefaults,volume:35,master:0,livingVolume:70,waitingVolume:45}
     for(const key of Object.keys(expected))assert.equal(settings[key],expected[key])
   }finally{
     if(previous)Object.defineProperty(globalThis,'localStorage',previous)
@@ -1309,6 +1292,7 @@ test('only the assigned officer sounds different to each prisoner during interro
   assert.equal(g.masksVoice(o,w),false)
   nextNight(g)
   for(const speaker of g.roster)for(const listener of g.roster){
+    assert.equal(g.masksVoice(speaker,g.alive.length),speaker===o||speaker===second)
     assert.equal(g.masksVoice(speaker,listener),
       (speaker===o&&listener===w)||(speaker===second&&listener===witch))
   }

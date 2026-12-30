@@ -8,7 +8,7 @@ export class Link {
   onmessage=(_data:unknown)=>{}
   onmotion=(_frame:Uint8Array)=>{}
   closed=false
-  constructor(config:RTCConfiguration,stream:MediaStream,remote:(s:MediaStream)=>void){
+  constructor(config:RTCConfiguration,streams:MediaStream[],remote:(s:MediaStream,group:number)=>void){
     const pc=this.pc=new RTCPeerConnection({...config,iceTransportPolicy:'relay'})
     this.reliable=pc.createDataChannel('room',{negotiated:true,id:0})
     this.motion=pc.createDataChannel('motion',{negotiated:true,id:2,ordered:false,maxRetransmits:0})
@@ -23,8 +23,17 @@ export class Link {
       if(e.data instanceof ArrayBuffer)this.onmotion(new Uint8Array(e.data))
     }
     pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'||pc.connectionState==='disconnected')this.close()}
-    pc.ontrack=e=>remote(new MediaStream([e.track]))
-    pc.addTrack(stream.getAudioTracks()[0],stream)
+    // The first audio section also carries the guest microphone back to the host.
+    // Use negotiated transceiver order, since track events can arrive out of order.
+    pc.ontrack=e=>{
+      const group=pc.getTransceivers().indexOf(e.transceiver)
+      if(group>=0&&(streams.length===1||group===0))remote(new MediaStream([e.track]),group)
+    }
+    streams.forEach((stream,index)=>{
+      const track=stream.getAudioTracks()[0]
+      if(index===0)pc.addTrack(track,stream)
+      else pc.addTransceiver(track,{direction:'sendonly',streams:[stream]})
+    })
   }
   send(data:unknown){
     if(this.reliable.readyState==='open')this.reliable.send(JSON.stringify(data))
@@ -55,7 +64,7 @@ export class Link {
     await pc.setLocalDescription()
     const {type,sdp}=pc.localDescription!
     const opus=sdp.match(/a=rtpmap:(\d+) opus\//i)?.[1]
-    const stereo=opus?sdp.replace(new RegExp('a=fmtp:'+opus+' [^\\r\\n]+'),line=>line+';stereo=1;usedtx=1'):sdp
+    const stereo=opus?sdp.replace(new RegExp('a=fmtp:'+opus+' [^\\r\\n]+','g'),line=>line+';stereo=1;usedtx=1'):sdp
     send({type,sdp:stereo})
   }
   close(){

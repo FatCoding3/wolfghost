@@ -2,11 +2,10 @@
   import {cameraSteps,cameraViews,defaults} from './settings'
   import PanelLayout from './PanelLayout.svelte'
   import {t,ui,closePanel,toggleMic,disconnectMic,limit} from './session.svelte'
-  import PlayerVolumes from './PlayerVolumes.svelte'
   import RoomTab from './RoomTab.svelte'
   const prefs=ui.settings
-  const baseTabs=['General','Sound','playerVolumes'] as const
-  const tabs=$derived(ui.menu||ui.watch?baseTabs:[...baseTabs,'Room'] as const)
+  const baseTabs=['General','Sound'] as const
+  const tabs=$derived(ui.menu&&!ui.hosting?baseTabs:[...baseTabs,'Room'] as const)
   let s=$derived(ui.view)
   const playback=[
     ['master','masterVolume'],['music','backgroundMusic'],['ambience','Ambience'],
@@ -15,13 +14,11 @@
   const voices=[
     ['volume','voicePlayback'],['micVolume','microphoneVolume']
   ] as const
-  const asGhost=[
-    ['livingVolume','livingVoices'],['ghostVolume','ghostVoices']
+  const voiceGroups=[
+    ['livingVolume','livingVoices'],['ghostVolume','ghostVoices'],['waitingVolume','Waiting room']
   ] as const
   function reset(){
     Object.assign(prefs,defaults,{language:prefs.language})
-    ui.playerVolumes.fill(100)
-    ui.playerMuted.fill(false)
   }
 </script>
 
@@ -83,7 +80,7 @@
     <div class="grid">
       <div class="stack">
         {@render levels('gameAudio',playback)}
-        {#if s.online}{@render levels('onlyWhenYouAreAGhost',asGhost)}{/if}
+        {#if s.online}{@render levels('groupVolumes',voiceGroups)}{/if}
       </div>
       <div class="stack">
         {@render levels('voiceAndMicrophone',voices)}
@@ -106,14 +103,12 @@
             {#if ui.error}<p role="alert">{t(ui.error)}</p>{/if}
           </section>
         {:else}
-          {@render levels('onlyWhenYouAreAGhost',asGhost)}
+          {@render levels('groupVolumes',voiceGroups)}
         {/if}
       </div>
     </div>
   {:else if ui.settingsTab==='Room'}
     <RoomTab/>
-  {:else}
-    <section class="box"><PlayerVolumes/></section>
   {/if}
   {#if !ui.saved}<p class="note">{t('storageUnavailable')}</p>{/if}
   {#snippet actions()}
@@ -124,7 +119,7 @@
   {/snippet}
 </PanelLayout>
 
-{#snippet levels(title:'gameAudio'|'onlyWhenYouAreAGhost'|'voiceAndMicrophone',group:typeof playback|typeof voices|typeof asGhost)}
+{#snippet levels(title:'gameAudio'|'groupVolumes'|'voiceAndMicrophone',group:typeof playback|typeof voices|typeof voiceGroups)}
   <section class="box">
     <h3>{t(title)}</h3>
     {#each group as [key,name]}

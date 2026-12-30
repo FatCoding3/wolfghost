@@ -1,26 +1,39 @@
 import {maskOfficer,prepareOfficerVoice} from './officerVoice.ts'
-import {speakerGain,validMix,type ListenerMix} from './mixer.ts'
+import {voiceGroups,voiceGroup,type Volumes} from './mixer.ts'
 import {roomCanHear,pendingSeat} from './waiting.ts'
 import {bearing} from './controls.ts'
 import {count, type View, type Match} from './match.ts'
 const stride=pendingSeat+1
-type Source={node:AudioNode,meter:AnalyserNode,element?:HTMLAudioElement,level:number}
+type Source={node:GainNode,meter:AnalyserNode,element?:HTMLAudioElement,level:number}
 export class Voice {
   context?:AudioContext
   sources=new Map<number,Source>()
-  outputs=new Map<number,MediaStreamAudioDestinationNode>()
-  paths=new Map<number,{gain:GainNode,pan:StereoPannerNode,stopMask?:()=>void}>()
-  private mixes=new Map<number,ListenerMix>()
+  outputs=new Map<number,MediaStreamAudioDestinationNode[]>()
+  paths=new Map<number,{group:number,input:AudioNode,pan:StereoPannerNode,stopMask?:()=>void}>()
+  private playerLevels:number[]=[]
   private micGain?:GainNode
   private micVolume=1
-  setMix(listener:number,mix:unknown){
-    if(validMix(mix))this.mixes.set(listener,mix)
+  // Adjust each incoming microphone once, before metering and routing to listeners.
+  setPlayerLevels(levels:number[]){
+    this.playerLevels=levels
+    for(const [id,src] of this.sources){
+      if(!src.element)continue
+      const level=(levels[id]??100)/100
+      if(level===0)src.node.gain.setValueAtTime(0,src.node.context.currentTime)
+      else src.node.gain.setTargetAtTime(level,src.node.context.currentTime,.015)
+    }
   }
   setMicVolume(value:number){
     this.micVolume=value
     if(this.micGain)this.micGain.gain.setTargetAtTime(value,this.micGain.context.currentTime,.01)
   }
-  buses=new Map<number,DynamicsCompressorNode>()
+  private groupVolumes=voiceGroups.map(()=>1)
+  private groupGains:GainNode[]=[]
+  private received=new Map<number,{node:AudioNode,element:HTMLAudioElement}>()
+  setGroupVolumes(prefs:Volumes){
+    this.groupVolumes=voiceGroups.map(key=>prefs[key]/100)
+    this.groupGains.forEach((gain,i)=>gain.gain.setTargetAtTime(this.groupVolumes[i],gain.context.currentTime,.015))
+  }
   private quietUntil=0
   private wasNight=false
   private token?:number
@@ -45,43 +58,62 @@ export class Voice {
       this.playback=this.context.createGain()
       this.playback.gain.value=this.volume
       this.playback.connect(this.context.destination)
+      const limiter=this.compressor(this.playback)
+      this.groupGains=this.groupVolumes.map(level=>{
+        const gain=this.context!.createGain()
+        gain.gain.value=level
+        gain.connect(limiter)
+        return gain
+      })
     }
     void this.context.resume()
   }
-  private bus(id:number){
-    let compressor=this.buses.get(id)
-    if(!compressor){
-      compressor=this.context!.createDynamicsCompressor()
-      compressor.threshold.value=-9
-      compressor.knee.value=8
-      compressor.ratio.value=12
-      compressor.connect(id===this.self?this.playback!:this.outputs.get(id)!)
-      this.buses.set(id,compressor)
-    }
+  private compressor(output:AudioNode){
+    const compressor=this.context!.createDynamicsCompressor()
+    compressor.threshold.value=-9
+    compressor.knee.value=8
+    compressor.ratio.value=12
+    compressor.connect(output)
     return compressor
   }
+  private buses=new Map<number,DynamicsCompressorNode[]>()
+  private bus(id:number,group:number){
+    if(id===this.self)return this.groupGains[group]
+    let buses=this.buses.get(id)
+    if(!buses)this.buses.set(id,buses=[])
+    return buses[group]??=this.compressor(this.outputs.get(id)![group])
+  }
   output(id:number){
-    const dest=this.context!.createMediaStreamDestination()
-    this.outputs.set(id,dest)
-    return dest.stream
+    // Guests send a single microphone. Hosts offer one track per group.
+    const outputs=Array.from({length:id===0?1:voiceGroups.length},()=>this.context!.createMediaStreamDestination())
+    this.outputs.set(id,outputs)
+    return outputs.map(output=>output.stream)
+  }
+  private receiver(stream:MediaStream){
+    // Keep WebRTC receiving in Chromium. Only Web Audio is audible.
+    const element=new Audio()
+    element.muted=true; element.srcObject=stream;void element.play().catch(()=>{})
+    return element
+  }
+  // Received groups only connect to local playback, never to the outgoing microphone.
+  receiveGroup(group:number,stream:MediaStream){
+    const target=this.groupGains[group]
+    if(!target)return
+    const old=this.received.get(group)
+    if(old){old.node.disconnect();old.element.srcObject=null}
+    const node=this.context!.createMediaStreamSource(stream)
+    node.connect(target)
+    this.received.set(group,{node,element:this.receiver(stream)})
   }
   source(id:number,stream:MediaStream,remote=true){
     if(this.sources.has(id))this.removeSource(id)
     const ctx=this.context!
-    // Keep the WebRTC receiver playing in Chromium. Only Web Audio is audible.
-    let element
-    if(remote){
-      element=new Audio()
-      element.muted=true; element.srcObject=stream;void element.play().catch(()=>{})
-    }
+    const element=remote?this.receiver(stream):undefined
     const input=ctx.createMediaStreamSource(stream),meter=ctx.createAnalyser()
-    let node:AudioNode=input
-    if(!remote){
-      const gain=ctx.createGain()
-      gain.gain.value=this.micVolume
-      input.connect(gain)
-      node=this.micGain=gain
-    }
+    const node=ctx.createGain()
+    node.gain.value=remote?(this.playerLevels[id]??100)/100:this.micVolume
+    if(!remote)this.micGain=node
+    input.connect(node)
     meter.fftSize=512;node.connect(meter)
     this.sources.set(id,{node,meter,element,level:0})
   }
@@ -101,9 +133,9 @@ export class Voice {
   }
   private removePath(key:number){
     const path=this.paths.get(key)!
-    this.sources.get(Math.floor(key/stride))?.node.disconnect(path.gain)
+    this.sources.get(Math.floor(key/stride))?.node.disconnect(path.input)
     path.stopMask?.()
-    path.gain.disconnect()
+    if(path.stopMask)path.input.disconnect()
     path.pan.disconnect()
     this.paths.delete(key)
   }
@@ -113,29 +145,33 @@ export class Voice {
     for(const key of this.paths.keys())if(Math.floor(key/stride)===id)this.removePath(key)
     src?.node.disconnect();this.sources.delete(id)
   }
+  private resetRouting(id:number){
+    for(const key of this.paths.keys()){
+      if(Math.floor(key/stride)===id||key%stride===id)this.removePath(key)
+    }
+    this.buses.get(id)?.forEach(bus=>bus.disconnect())
+    this.buses.delete(id)
+  }
   // Reassign a live WebRTC link without retaining paths from its former channel.
   move(id:number,next:number){
     const source=this.sources.get(id),output=this.outputs.get(id)
-    for(const key of this.paths.keys()){
-      const from=Math.floor(key/stride)
-      if(from!==id&&key%stride!==id)continue
-      this.removePath(key)
-    }
-    this.buses.get(id)?.disconnect();this.buses.delete(id)
-    this.mixes.delete(id)
-    if(id<count)for(const mix of this.mixes.values())mix.players[id]=100
+    this.resetRouting(id)
     this.sources.delete(id);this.outputs.delete(id)
-    if(source)this.sources.set(next,source)
+    if(source){
+      source.node.gain.value=(this.playerLevels[next]??100)/100
+      this.sources.set(next,source)
+    }
     if(output)this.outputs.set(next,output)
   }
   remove(id:number){
+    this.resetRouting(id)
     this.removeSource(id)
-    this.mixes.delete(id)
-    if(id<count)for(const mix of this.mixes.values())mix.players[id]=100
-    this.outputs.get(id)?.stream.getTracks().forEach(t=>t.stop())
+    if(id===0){
+      for(const {node,element} of this.received.values()){node.disconnect();element.srcObject=null}
+      this.received.clear()
+    }
+    this.outputs.get(id)?.forEach(output=>output.stream.getTracks().forEach(t=>t.stop()))
     this.outputs.delete(id)
-    this.buses.get(id)?.disconnect();this.buses.delete(id)
-    for(const key of this.paths.keys())if(key%stride===id)this.removePath(key)
   }
   gate(view:Pick<View,'id'|'allowed'|'token'|'isNight'>){
     if(!view.allowed)this.pressed=false
@@ -169,36 +205,32 @@ export class Voice {
     }
     if(match&&this.limit)active.sort((a,b)=>this.sources.get(b)!.level-this.sources.get(a)!.level)
     const paths=new Set<number>()
-    // Guests receive one pre-mixed stream. Only the host applies listener preferences.
-    for(const j of [this.self,...this.outputs.keys()]){
-      const mix=match?this.mixes.get(j):undefined
+    const listeners=match?[this.self,...this.outputs.keys()]:this.outputs.keys()
+    for(const j of listeners){
       let mixed=0
       // Keep the pitch history through pauses. Each interrogation has only one other speaker.
       const interrogation=match&&j<count&&match.channel(j)==='Interrogation'
       const candidates=match&&this.limit&&!interrogation?active:this.sources.keys()
       for(const i of candidates){
         if(i===j||match&&!roomCanHear(match,j,i))continue
-        const level=match&&i<count&&j<count?speakerGain(mix,i,match.alive[i],match.alive[j]):1
-        if(!level)continue
+        const group=match?voiceGroup(i,match.alive[i]):0
+        if(match&&this.playerLevels[i]===0)continue
         const key=i*stride+j
         paths.add(key)
         let path=this.paths.get(key)
-        const masked=!!match&&i<count&&j<count&&match.masksVoice(i,j)
-        if(path&&!!path.stopMask!==masked){
+        const masked=!!match&&i<count&&match.masksVoice(i,j)
+        if(path&&(path.group!==group||!!path.stopMask!==masked)){
           this.removePath(key)
           path=undefined
         }
         if(!path){
-          const gain=ctx.createGain(),pan=ctx.createStereoPanner()
-          gain.gain.value=level
-          this.sources.get(i)!.node.connect(gain)
-          const stopMask=masked?maskOfficer(gain,pan):undefined
-          if(!masked)gain.connect(pan)
-          pan.connect(this.bus(j))
-          path={gain,pan,stopMask}
+          const pan=ctx.createStereoPanner()
+          const input=masked?ctx.createGain():pan
+          this.sources.get(i)!.node.connect(input)
+          const stopMask=masked?maskOfficer(input,pan):undefined
+          pan.connect(this.bus(j,group))
+          path={group,input,pan,stopMask}
           this.paths.set(key,path)
-        }else if(path.gain.gain.value!==level){
-          path.gain.gain.setTargetAtTime(level,ctx.currentTime,.015)
         }
         if(match){
           const pan=i<count&&j<count&&match.seesMotion(j,i) ? .7*Math.sin(bearing(j,i,match.roster)-(yaws[j]||0)) : 0

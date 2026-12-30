@@ -1,18 +1,22 @@
 <script lang="ts">
   import {ui,t} from './session.svelte'
-  let people=$derived(ui.view.humans.filter(id=>id!==ui.view.id))
+  import {hostWaitingSeat} from './waiting'
+  let people=$derived([
+    ...ui.view.humans.filter(id=>id!==0).map(id=>({id,name:ui.view.names[id],status:ui.view.alive[id]?'Living':'Ghost'} as const)),
+    ...ui.outside.filter(p=>p.id!==hostWaitingSeat).map(({id,name})=>({id,name,status:'Waiting room'} as const))
+  ])
 </script>
 
 <div class="players">
-  {#each people as id (id)}
+  {#each people as {id,name,status} (id)}
     <div class="player">
       <label>
-        <span>{ui.view.names[id]} · {t(ui.view.alive[id]?'Living':'Ghost')}</span>
+        <span>{name} · {t(status)}</span>
         <output>{ui.playerMuted[id]?0:ui.playerVolumes[id]}%</output>
-        <input type="range" aria-label={ui.view.names[id]} min="0" max="100" step="5"
+        <input type="range" aria-label={name} min="0" max="100" step="5"
           disabled={ui.playerMuted[id]} bind:value={ui.playerVolumes[id]}/>
       </label>
-      <button aria-pressed={ui.playerMuted[id]} aria-label={t('muteName',ui.view.names[id])}
+      <button aria-pressed={ui.playerMuted[id]} aria-label={t('muteName',name)}
         onclick={()=>ui.playerMuted[id]=!ui.playerMuted[id]}>
         {t(ui.playerMuted[id]?'Unmute':'Mute')}
       </button>

@@ -130,7 +130,7 @@ export class Match {
     return this.sameChannel(listener,speaker)||(source==='Village'&&!this.alive[listener])
   }
   masksVoice(speaker:number,listener:number){
-    return this.channel(speaker)==='Interrogation'&&this.prisoners.get(speaker)===listener
+    return this.channel(speaker)==='Interrogation'&&(listener>=count?this.prisoners.has(speaker):this.prisoners.get(speaker)===listener)
   }
   chatMessage(i:number,text:string){
     const channel=this.channel(i)

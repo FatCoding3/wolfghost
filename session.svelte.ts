@@ -1,4 +1,4 @@
-import {appendChat,chatStage,type ChatGroup} from './chat'
+import {appendChat,chatStage,type ChatGroup,type ChatStage} from './chat'
 import {ReconnectSeats,graceMs} from './reconnect'
 import {eventSeconds} from './nightEvents'
 import {hunterNotice,newPartner,updateHistory,type HistoryRow} from './history'
@@ -21,7 +21,7 @@ export const panelKeys:Partial<Record<NonNullable<Panel>,string>>={
   history:'J',settings:'G',help:'K',deck:'D',ballot:'E',confirm:'E',secondaryAction:'R'
 }
 type Signal={kind:Gesture,period:number}
-type Input={readReport?:boolean,ready?:boolean,dayAction?:number,detect?:number,profile?:Profile,skip?:boolean,heal?:boolean,mix?:unknown,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}
+type Input={readReport?:boolean,ready?:boolean,dayAction?:number,detect?:number,profile?:Profile,skip?:boolean,heal?:boolean,point?:number,vote?:number,chat?:string,token:number,signal?:Signal}
 
 let game=new Match()
 const voice=new Voice(),peers=new Map<number,Link>()
@@ -51,8 +51,8 @@ class Interface {
   profileSaved=$state(true)
   resultStage?:ResultStage
   lobbyName?:LobbyName
-  playerVolumes=$state(seats.map(()=>100))
-  playerMuted=$state(seats.map(()=>false))
+  playerVolumes=$state(Array<number>(hostWaitingSeat).fill(100))
+  playerMuted=$state(Array<boolean>(hostWaitingSeat).fill(false))
   saved=$state(true)
   menu=$state(true)
   view=$state.raw<View>(game.view(0,[0],false))
@@ -63,7 +63,7 @@ class Interface {
   follow=$state(-1)
   front=$state(false)
   outside=$state.raw<WaitingSeat[]>([])
-  settingsTab=$state<'General'|'Sound'|'playerVolumes'|'Room'>('General')
+  settingsTab=$state<'General'|'Sound'|'Room'>('General')
   panel=$state<Panel>(null)
   locked=$state(false)
   target=$state(-1)
@@ -71,6 +71,7 @@ class Interface {
   gesture=$state<Signal|null>(null)
   seconds=$state(0)
   history=$state.raw<HistoryRow[]>([])
+  tableMessages=$state<ChatGroup[]>([])
   messages=$state<ChatGroup[]>([])
   chatOpen=$state(false)
   unread=$state(0)
@@ -96,17 +97,13 @@ export function applySettings(){
     press(false)
   }
   voice.setVolume(prefs.master*prefs.volume/10000)
+  voice.setGroupVolumes(prefs)
   voice.setMicVolume(prefs.micVolume/100)
   sounds?.configure(prefs)
   scene?.configure(prefs)
 }
-export function applyMix(){
-  const mix={
-    living:ui.settings.livingVolume,ghosts:ui.settings.ghostVolume,
-    players:ui.playerVolumes.map((level,i)=>ui.playerMuted[i]?0:level)
-  }
-  if(guest)guest.send({mix})
-  else voice.setMix(0,mix)
+export function applyPlayerLevels(){
+  if(ui.hosting)voice.setPlayerLevels(ui.playerVolumes.map((level,i)=>ui.playerMuted[i]?0:level))
 }
 function enableSounds(){
   if(!window.AudioContext)return
@@ -184,6 +181,12 @@ export function saveSetup(setup:Setup){
 }
 function assign(link:Link,id:number,resuming=false){
   const old=seatOf.get(link)??pendingSeat
+  // Follow the person across seats and preserve their level on reconnect.
+  if(!resuming){
+    ui.playerVolumes[id]=ui.playerVolumes[old]??100
+    ui.playerMuted[id]=ui.playerMuted[old]??false
+    applyPlayerLevels()
+  }
   voice.move(old,id)
   seatOf.set(link,id)
   if(id<count&&!resuming)link.send({seatKey:reconnectSeats.reserve(id)})
@@ -247,10 +250,6 @@ function receive(view:View){
   if(ui.panel==='history'&&view.token!==old.token)closePanel()
   if(ui.menu||view.token!==old.token)sounds?.transition(view.phase)
   else if((old.choice==null&&view.choice!=null)||view.couple.length>old.couple.length)sounds?.confirm()
-  for(const id of old.humans)if(!view.humans.includes(id)){
-    ui.playerVolumes[id]=100
-    ui.playerMuted[id]=false
-  }
   const moved=old.roster.join()!==view.roster.join()
   if(ui.menu||moved||view.token!==old.token||view.phase!==old.phase){
     if(ui.menu||view.phase!==old.phase&&view.phase==='Lobby'){
@@ -401,8 +400,9 @@ export function chat(text:string){
   }
   if(text.trim())submit({chat:text.trim(),token:ui.view.token})
 }
-function addLine(line:string){
-  appendChat(ui.messages,chatStage(ui.view,ui.watch),line)
+function addLine(line:string,tableStage?:ChatStage){
+  if(tableStage)appendChat(ui.tableMessages,tableStage,line)
+  else appendChat(ui.messages,chatStage(ui.view,ui.watch),line)
   if(!ui.chatOpen)ui.unread++
 }
 function submit(data:Input){guest?guest.send(data):handle(0,data)}
@@ -413,7 +413,6 @@ function publishAction(actor:number,token:number){
   for(const [id,peer] of peers)if(game.seesMotion(id,actor))peer.send({view:game.view(id,ids,true)})
 }
 function handle(i:number,data:Input){
-  if(data.mix!==undefined){voice.setMix(i,data.mix);return}
   if(data.token!==game.token)return
   if(game.phase==='Reveal'){
     if(data.ready===true&&game.confirmReady(i,data.token))publish()
@@ -465,8 +464,11 @@ function handle(i:number,data:Input){
     publishAction(i,data.token)
   }else if(typeof data.chat==='string'&&game.allowed(i)){
     const line=game.chatMessage(i,data.chat)
-    if(game.phase==='Lobby')for(const p of waiting.values())p.link.send({line})
-    if(localWaiting?game.phase==='Lobby':game.sameChannel(0,i))addLine(line)
+    const {phase,day,isNight,nightStep}=game
+    const tableStage=phase==='Lobby'?undefined:chatStage({phase,day,isNight,nightStep,channel:game.channel(i)},null)
+    for(const p of waiting.values())p.link.send({line,tableStage})
+    if(localWaiting)addLine(line,tableStage)
+    else if(game.sameChannel(0,i))addLine(line)
     for(const [id,peer] of peers)if(game.sameChannel(id,i))peer.send({line})
   }
 }
@@ -535,6 +537,7 @@ function waitingChat(profile:WaitingSeat,text:string){
 }
 function enterWaiting(watch:WaitingView){
   if(!ui.watch||watch.lobby!==ui.watch.lobby){
+    ui.tableMessages=[]
     disconnectMic()
     if(!ui.watch||watch.lobby){ui.messages=[];ui.unread=0;ui.chatOpen=false}
     ui.gesture=null
@@ -584,7 +587,6 @@ function returnToMenu(){
   ui.reconnecting=false
   resumeKey=''
   guest=undefined;disconnectMic();ui.watch=null;ui.outside=[]
-  ui.playerVolumes.fill(100);ui.playerMuted.fill(false);applyMix()
   game=new Match();ui.view=game.view(0,[0],false)
   ui.menu=true;scene.reset();scene.customize(undefined,ui.profile);show('disconnected')
 }
@@ -593,8 +595,10 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
   const host=ui.hosting
   let link:Link
   try{
-    link=new Link(config,voice.output(host?pendingSeat:0),s=>{
-      if(!link.closed)voice.source(host?seatOf.get(link)??pendingSeat:0,s)
+    link=new Link(config,voice.output(host?pendingSeat:0),(stream,group)=>{
+      if(link.closed)return
+      if(host)voice.source(seatOf.get(link)??pendingSeat,stream)
+      else voice.receiveGroup(group,stream)
     })
   }catch{
     voice.remove(host?pendingSeat:0);ui.error='webRtcUnavailable'
@@ -606,7 +610,7 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
     if(!host)link.send({enter:true,resume:ui.reconnecting?resumeKey:undefined,wait:preferWaiting,profile:ui.profile})
   }
   link.onmessage=raw=>{
-    const data=raw as {enter?:boolean,resume?:string,seatKey?:string,notice?:ConnectionNotice,profile?:unknown,leaveTable?:boolean,wait?:boolean,watch?:WaitingView,outside?:WaitingSeat[],profileSaved?:boolean,view?:View,line?:string,id:number,token:number,signal?:Signal}
+    const data=raw as {enter?:boolean,resume?:string,seatKey?:string,notice?:ConnectionNotice,profile?:unknown,leaveTable?:boolean,wait?:boolean,watch?:WaitingView,outside?:WaitingSeat[],profileSaved?:boolean,view?:View,line?:string,tableStage?:ChatStage,id:number,token:number,signal?:Signal}
     if(host){
       if(pending===link&&data.enter===true){
         if(data.resume!==undefined){
@@ -660,20 +664,17 @@ export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,
         ui.reconnecting=false
         recovery=undefined
         ui.error=''
-        applyMix()
       }else closePanel()
     }
     if(guest!==link)return
     if(data.watch){resumeKey='';enterWaiting(data.watch)}
     else if(data.view){
-      const changed=ui.menu
       if(ui.watch){disconnectMic();ui.watch=null;closePanel();scene.reset()}
       receive(data.view)
-      if(changed)applyMix()
     }else if(ui.panel==='profile'&&typeof data.profileSaved==='boolean'){
       if(data.profileSaved)remember({name:ui.view.names[ui.view.id],...ui.view.looks[ui.view.id]})
       else ui.error='nameAlreadyInUse'
-    }else if(typeof data.line==='string')addLine(data.line)
+    }else if(typeof data.line==='string')addLine(data.line,data.tableStage)
     else if(validSignal(data.signal)&&(ui.watch||ui.view.token===data.token)&&
       ui.view.humans.includes(data.id)&&ui.view.visibleMotion.includes(data.id)){
       scene.gesture(data.id,data.signal.kind,data.signal.period)
