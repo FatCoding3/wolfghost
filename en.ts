@@ -82,7 +82,7 @@ export const messages={
   Tiger:'Tiger',
   Owl:'Owl',
   Deer:'Deer',
-  Cat:'Cat',
+  Cat:'Purple Cat',
   Koala:'Koala',
   Frog:'Frog',
   Penguin:'Penguin',

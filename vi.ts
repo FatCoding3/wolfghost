@@ -82,7 +82,7 @@ export const messages={
   Tiger:'Hổ',
   Owl:'Cú mèo',
   Deer:'Hươu',
-  Cat:'Mèo',
+  Cat:'Mèo tím',
   Koala:'Gấu túi',
   Frog:'Ếch',
   Penguin:'Chim cánh cụt',
