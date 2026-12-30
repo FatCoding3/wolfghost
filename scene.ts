@@ -1,3 +1,4 @@
+import {snakeBody,snakeHead,snakeSurface} from './snake'
 import {wolfMask} from './wolfMask'
 import {animateSpirit} from './spiritMotion'
 import {statusIconUrl} from './statusIcons'
@@ -53,7 +54,8 @@ function fibres(){
   return fibreMap
 }
 const plumage=(a:Animal)=>a==='Duck'||a==='Chicken'||a==='Penguin'||a==='Owl'
-const hasCoat=(a:Animal)=>a!=='Frog'&&a!=='Elephant'&&a!=='Pig'
+type Limbed=Exclude<Animal,'Snake'>
+const hasCoat=(a:Animal):a is Exclude<Animal,'Snake'|'Frog'|'Elephant'|'Pig'>=>a!=='Snake'&&a!=='Frog'&&a!=='Elephant'&&a!=='Pig'
 const fluffy=new T.MeshStandardMaterial({vertexColors:true,roughness:.96})
 const fluffyFaded=fluffy.clone()
 fluffyFaded.transparent=true
@@ -204,7 +206,7 @@ const builds={
   Elephant:{fur:0x879dbb,span:.465,width:.165,spread:-.12,reach:.69},
   Pig:     {fur:0xffb0af,span:.42,width:.141,spread:-.09,reach:.65}
 }
-function forelimb(m:Model,animal:Animal,side:number){
+function forelimb(m:Model,animal:Limbed,side:number){
   const {fur,width:w}=builds[animal]
   const oval=(c:number,x:number,y:number,z:number,a:number,b:number,d:number,ry=0)=>
     m.add(ball(),c,x*side,y,z,a,b,d,0,ry*side)
@@ -292,7 +294,7 @@ function elbowMotion(arm:T.Mesh,finger?:T.Mesh){
     pos.needsUpdate=true
   }
 }
-function makeArms(body:T.Mesh,animal:Animal,liftCape:ReturnType<typeof capeMotion>){
+function makeArms(body:T.Mesh,animal:Limbed,liftCape:ReturnType<typeof capeMotion>){
   const {span,spread,reach}=builds[animal]
   const duck=animal==='Duck'
   const bird=plumage(animal)
@@ -424,7 +426,7 @@ function hippoFace(m:Model){
   }))
   m.add(new T.TubeGeometry(smile,24,.009,6,false),0x603948,0,0,0,1,1,1)
 }
-function animalFace(m:Model,animal:Animal){
+function animalFace(m:Model,animal:Limbed){
   if(animal==='Hippo')return hippoFace(m)
   if(animal==='Duck')return duckFace(m)
   const ink=0x221c30,cream=0xfff1d6,pink=0xf18b95
@@ -553,10 +555,10 @@ function animalFace(m:Model,animal:Animal){
 // Two open panels meet at the clasp. The short yoke overlaps the longer
 // back, leaving the forelimbs free to lift through the front opening.
 function cloak(m:Model,animal:Animal,coat:number,width:number,depth:number){
-  const {span,width:paw}=builds[animal]
-  const shoulder=Math.max(width+.1,span+paw+.074)+(animal==='Penguin'?.088:animal==='Chicken'?.082:animal==='Duck'?.042:0)
-  const support=['Owl','Chicken','Duck','Penguin'].includes(animal)?0:.087
-  const chest=animal==='Duck'?.59:Math.max(.49,depth*1.15)
+  const snake=animal==='Snake'
+  const shoulder=snake?.465:Math.max(width+.1,builds[animal].span+builds[animal].width+.074)+(animal==='Penguin'?.088:animal==='Chicken'?.082:animal==='Duck'?.042:0)
+  const support=snake||['Owl','Chicken','Duck','Penguin'].includes(animal)?0:.087
+  const chest=snake?.26:animal==='Duck'?.59:Math.max(.49,depth*1.15)
   const shadow=new T.Color(coat).multiplyScalar(.47).getHex()
   const hem=0xf4bf74
   const cloth:number[]=[],binding:number[]=[],edge:number[]=[]
@@ -572,6 +574,13 @@ function cloak(m:Model,animal:Animal,coat:number,width:number,depth:number){
         [.835,shoulder+.05,chest+.015,1.76],[.524,shoulder+.087,chest+.11,1.83],
         [.494,shoulder+.095,chest+.119,1.84],[.463,shoulder+.10,chest+.126,1.85]
       ]
+      if(snake){
+        // Narrow collar, a short mantle and two free corners above the coils.
+        if(yoke)rows.splice(0,6,[1.393,.193,.245,0],[1.275,.394,.29,0],
+          [1.15,.465,.31,.02],[1.092,.492,.312,.53],[1.07,.496,.314,.55],[1.061,.5,.315,.57])
+        else rows.splice(0,6,[1.29,.31,.26,.1],[1.13,.408,.249,.39],
+          [.923,.485,.332,.57],[.737,.536,.457,.77],[.717,.544,.464,.79],[.707,.551,.472,.8])
+      }
       // The duck folds its wings along its flanks. Keep the long panel behind them.
       if(animal==='Duck'&&!yoke){
         rows[1]=[1.12,shoulder*.94,chest*.87,1.98]
@@ -586,8 +595,8 @@ function cloak(m:Model,animal:Animal,coat:number,width:number,depth:number){
         const a=gap+(Math.PI-gap)*u
         // Lift the entire trim evenly to keep its lower edge below its upper edge.
         const drop=Math.min(1,r/3)
-        const fold=(k>1&&k%2?1:-1)*drop*(yoke?.014:.032)
-        const lift=yoke?.055*Math.sin(a)-.05*Math.cos(a)+support*Math.sin(2*a)**2:.14*(1-u)+.09*Math.pow(u,8)
+        const fold=(k>1&&k%2?1:-1)*drop*(snake?.009:yoke?.014:.032)
+        const lift=snake?(yoke?.024-.026*Math.cos(a):.046+.107*u):yoke?.055*Math.sin(a)-.05*Math.cos(a)+support*Math.sin(2*a)**2:.14*(1-u)+.09*Math.pow(u,8)
         return [side*(w+fold)*Math.sin(a),y+drop*lift,(d+fold)*Math.cos(a)]
       }))
       for(let j=1;j<rings.length;j++)for(let k=1;k<columns.length;k++){
@@ -614,12 +623,13 @@ function cloak(m:Model,animal:Animal,coat:number,width:number,depth:number){
     m.add(g,color,0,0,0,1,1,1)
   }
   // Hammered bronze brooch with a raised rhombus.
-  m.add(cylinder(1,10),0x8c4727,0,1.077,chest+.042,.104,.067,.104,0,0,Math.PI/2)
-  m.add(cylinder(1,10),0xffc26b,0,1.077,chest+.082,.084,.024,.084,0,0,Math.PI/2)
-  m.add(new T.OctahedronGeometry(),0xad552b,0,1.077,chest+.099,.044,.066,.031)
+  const brooch=snake?1.144:1.077
+  m.add(cylinder(1,10),0x8c4727,0,brooch,chest+(snake?.077:.042),.104,.067,.104,0,0,Math.PI/2)
+  m.add(cylinder(1,10),0xffc26b,0,brooch,chest+(snake?.12:.082),.084,.024,.084,0,0,Math.PI/2)
+  m.add(new T.OctahedronGeometry(),0xad552b,0,brooch,chest+(snake?.137:.099),.044,.066,.031)
 }
 // Feet and tails share the torso mesh so they add no draw calls.
-function seatedBody(m:Model,animal:Animal,coat:number){
+function seatedBody(m:Model,animal:Limbed,coat:number){
   const {fur}=builds[animal]
   const oval=(c:number,x:number,y:number,z:number,w:number,h:number,d:number,rz=0,rx=0)=>
     m.add(avatarOval(animal,Math.max(w,h,d)),c,x,y,z,w,h,d,rz,0,rx)
@@ -739,7 +749,7 @@ function seatedBody(m:Model,animal:Animal,coat:number){
 
 // The cloak is baked into the body mesh. Cache the rest pose and weights
 // once and upload the fabric range only while the folds are changing.
-function capeMotion(body:T.Mesh,animal:Animal,{start,length}:{start:number,length:number}){
+function capeMotion(body:T.Mesh,animal:Limbed,{start,length}:{start:number,length:number}){
   const position=body.geometry.getAttribute('position') as T.BufferAttribute
   const points=position.array as Float32Array
   const rest=points.slice(start*3,(start+length)*3)
@@ -809,16 +819,40 @@ function tuft(bend=1){
   g.normalizeNormals()
   return g
 }
+function snakeFigure(m:Model,root:T.Group,head:T.Group,coat:number){
+  m.add(cylinder(.8,10),0x533943,0,.145,0,.719,.256,.676)
+  const start=m.parts.reduce((n,g)=>n+g.attributes.position.count,0)
+  cloak(m,'Snake',coat,.36,.26)
+  const body=m.mesh(root,skin)
+  const motion=snakeBody(body,head,start,snakeSurface(skin,false))
+  const skull=new T.Mesh(snakeHead(),snakeSurface(skin,true))
+  head.add(skull)
+  for(const side of [-1,1]){
+    m.add(new T.SphereGeometry(1,16,12),0x201b30,side*.207,.032,.421,.062,.08,.048)
+    m.add(ball(),0xfffaff,side*.207-.013,.063,.466,.016,.016,.01)
+    m.add(ball(),0x543628,side*.048,-.044,.504,.013,.016,.011)
+  }
+  const face=m.mesh(head,skin)
+  return {body,pose:motion.pose,face,maskedCount:0,parts:[body,face,skull,...motion.parts]}
+}
 function figure(animal:Animal,coat:number){
   const root=new T.Group()
+  const head=new T.Group();head.position.y=1.72;root.add(head)
   const m=new Model(animal)
   m.add(cylinder(.85,12),0x101729,0,.014,0,.86,.025,.76)
+  const model=animal==='Snake'?snakeFigure(m,root,head,coat):seatedFigure(m,root,head,animal,coat)
+  function dispose(){
+    root.removeFromParent()
+    for(const part of model.parts)part.geometry.dispose()
+  }
+  return {root,head,...model,dispose}
+}
+function seatedFigure(m:Model,root:T.Group,head:T.Group,animal:Limbed,coat:number){
   m.add(cylinder(.82),0x533943,0,.34,-.12,.56,.64,.48)
   m.add(cylinder(.92),0x291f34,0,.59,-.12,.6,.12,.5)
   const fabric=seatedBody(m,animal,coat)
   const body=m.mesh(root)
   const arms=makeArms(body,animal,capeMotion(body,animal,fabric))
-  const head=new T.Group();head.position.y=1.72;root.add(head)
   animalFace(m,animal)
   if(hasCoat(animal)&&!plumage(animal)&&animal!=='Hippo'){
     const fur=animal==='Panda'?0xfff9ec:builds[animal].fur
@@ -854,11 +888,7 @@ function figure(animal:Animal,coat:number){
   const parts=[body,face,...arms.parts]
   const surface=hasCoat(animal)?fluffy:skin
   for(const part of parts)part.material=surface
-  function dispose(){
-    root.removeFromParent()
-    for(const part of parts)part.geometry.dispose()
-  }
-  return {root,body,arms,head,face,maskedCount,parts,dispose}
+  return {body,pose:arms.pose,face,maskedCount,parts}
 }
 
 export function portraitStudio(){
@@ -872,8 +902,8 @@ export function portraitStudio(){
   return {
     draw(canvas:HTMLCanvasElement,animal:Animal,color:number,icon=false){
       const model=figure(animal,colors[color])
-      const half=icon?.89:1.4
-      cam.position.y=icon?1.73:1.23
+      const half=icon?(animal==='Snake'?.655:.89):1.4
+      cam.position.y=icon?(animal==='Snake'?1.58:1.73):1.23
       cam.zoom=1/half
       cam.updateProjectionMatrix()
       model.root.rotation.y=icon?0:-.23
@@ -889,7 +919,7 @@ export function portraitStudio(){
   }
 }
 function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:Animal,color=i){
-  const {root,body,arms,head,face,maskedCount,parts,dispose}=figure(animal,colors[color])
+  const {root,body,pose,head,face,maskedCount,parts,dispose}=figure(animal,colors[color])
   scene.add(root)
   const label=document.createElement('div');label.className='tag';document.body.append(label)
   const relations=document.createElement('span')
@@ -922,6 +952,10 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
   spirit.add(spiritDepth)
   const spiritParts=[spirit]
   const mask=wolfMask()
+  if(animal==='Snake'){
+    mask.mesh.scale.setScalar(.71)
+    mask.mesh.position.z=.108
+  }
   head.add(mask.mesh)
   const maskedParts=[...parts,mask.mesh]
   const depthParts=maskedParts.map(part=>{
@@ -956,11 +990,13 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
     if(body.material===surface)return
     mask.fade(blocked)
     for(const depth of depthParts)depth.visible=blocked
-    for(const part of parts)part.material=surface
+    for(const part of parts){
+      part.material=animal==='Snake'&&part.geometry.hasAttribute('uv')?snakeSurface(surface,part.parent===head):surface
+    }
     label.style.opacity=blocked?String(faded.opacity):''
   }
   return {animal,color,setMasked,dispose(){spirit.geometry.dispose();dispose()},root,head,label,relations,caption,meter,body,spirit,setSilhouette,setObstructing,
-    pose:arms.pose,action,skipBadge,icons,get parts(){return spirit.visible?spiritParts:mask.mesh.visible?maskedParts:parts}}
+    pose,action,skipBadge,icons,get parts(){return spirit.visible?spiritParts:mask.mesh.visible?maskedParts:parts}}
 
 }
 function landscape(scene:T.Scene,treePlane:T.Plane){
@@ -1305,6 +1341,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
           const {root,head,animal}=people[id]
           head.rotation.set(-.15+.05*Math.sin(t*1.7+id),.14*Math.sin(t+id*2),0)
           head.position.y=1.72+.02*Math.sin(t*2+id)
+          if(animal==='Snake')people[id].pose(undefined,dt,false,t+id)
           point.copy(root.position)
           point.y+=animal==='Rabbit'||animal==='Deer'?2.82:2.51
           point.project(resultCam)
@@ -1349,7 +1386,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         hero.spirit.visible=false
         hero.head.position.y=1.72+.018*Math.sin(2*t)
         hero.head.rotation.set(.035*Math.sin(t*1.4),.08+.10*Math.sin(.72*t),.025*Math.sin(t),'YXZ')
-        hero.pose(undefined,dt,true)
+        hero.pose(undefined,dt,hero.animal!=='Snake',t)
         hero.setMasked(false)
         hero.setSilhouette(false,false)
         hero.setObstructing(false)
@@ -1466,7 +1503,6 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         const choice=i===v.id&&preview>=0?preview:moving&&!dead?v.actions[i]:undefined
         const vote=v.phase==='Voting'
         const pointing=choice!=null&&!vote&&(v.alive[choice]||night&&v.channel==='Ghosts')
-        pose(pointing?people[choice].root.position:undefined,dt,!moving||dead)
         const human=v.humans.includes(i),speaking=moving&&speechLevels[i]>0
         const a=human?yaws[i]:Math.sin(t*.84+i*6.8)*.72
         const b=human?pitches[i]:Math.sin(t*1.28+i)*.095
@@ -1483,6 +1519,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
           }else head.quaternion.identity()
           head.position.y=1.72+(moving?Math.sin(t*2+i)*.014:0)
         }
+        pose(pointing?people[choice].root.position:undefined,dt,!moving||dead,moving?t+i:0)
         // Use a fixed seat anchor so breathing and ghost bobbing never move the tag.
         point.copy(root.position);point.y=dead?1.76:1.72;point.project(cam)
         const d=Math.hypot((point.x-aimX)*cam.aspect,point.y-aimY)

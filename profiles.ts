@@ -1,6 +1,6 @@
 import {messages} from './en.ts'
 
-export const animals=['Fox','Rabbit','Panda','Tiger','Owl','Deer','Cat','Koala','Frog','Penguin','Pig','Dog','Mouse','Duck','Chicken','Elephant','Hippo'] as const
+export const animals=['Fox','Rabbit','Panda','Tiger','Owl','Deer','Cat','Koala','Frog','Penguin','Pig','Dog','Mouse','Duck','Chicken','Elephant','Hippo','Snake'] as const
 export type Animal=typeof animals[number]
 export const colors=[0x54a9b5,0xd87151,0x8f94ff,0x64b687,0xc578a7,0x5babdd,0xd6924e,0x66b392,0xca5151,0x6c8cd4,0xb978d2,0x369b99,0xee975c,0x81aa55,0xb75d8b,0x5379aa]
 export type Profile={name:string,animal:Animal,color:number}
