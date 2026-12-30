@@ -1,3 +1,4 @@
+import {wolfMask} from './wolfMask'
 import {animateSpirit} from './spiritMotion'
 import {statusIconUrl} from './statusIcons'
 import {nightBadges,outcomes,type NightEvent} from './nightEvents'
@@ -802,6 +803,19 @@ function figure(animal:Animal,coat:number){
       }
     }
   }
+  // Keep the skull and ears first, then append the projecting face details.
+  // A draw range hides eyes, whiskers, bills and trunks under the mask in
+  // both the colour and depth passes without a second mesh or material.
+  const features:T.BufferGeometry[]=[]
+  m.parts=m.parts.filter((part,index)=>{
+    if(index===0)return true // Base head in both animalFace and duckFace.
+    part.computeBoundingBox()
+    if(part.boundingBox!.max.z<.49)return true
+    features.push(part)
+    return false
+  })
+  const maskedCount=m.parts.reduce((n,g)=>n+g.attributes.position.count,0)
+  m.parts.push(...features)
   const face=m.mesh(head)
   const parts=[body,face,...arms.parts]
   const surface=hasCoat(animal)?fluffy:skin
@@ -810,7 +824,7 @@ function figure(animal:Animal,coat:number){
     root.removeFromParent()
     for(const part of parts)part.geometry.dispose()
   }
-  return {root,body,arms,head,parts,dispose}
+  return {root,body,arms,head,face,maskedCount,parts,dispose}
 }
 
 export function portraitStudio(){
@@ -841,7 +855,7 @@ export function portraitStudio(){
   }
 }
 function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:Animal,color=i){
-  const {root,body,arms,head,parts,dispose}=figure(animal,colors[color])
+  const {root,body,arms,head,face,maskedCount,parts,dispose}=figure(animal,colors[color])
   scene.add(root)
   const label=document.createElement('div');label.className='tag';document.body.append(label)
   const relations=document.createElement('span')
@@ -873,7 +887,10 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
   spiritDepth.renderOrder=-1
   spirit.add(spiritDepth)
   const spiritParts=[spirit]
-  const depthParts=parts.map(part=>{
+  const mask=wolfMask()
+  head.add(mask.mesh)
+  const maskedParts=[...parts,mask.mesh]
+  const depthParts=maskedParts.map(part=>{
     const depth=new T.Mesh(part.geometry,depthOnly)
     depth.renderOrder=-1
     depth.visible=false
@@ -883,6 +900,13 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
   const solid=body.material,transparent=hasCoat(animal)?fluffyFaded:faded
   const dim=hasCoat(animal)?twilightFur:twilightSkin
   const dimTransparent=hasCoat(animal)?twilightFurFaded:twilightFaded
+  function setMasked(active:boolean){
+    if(mask.mesh.visible===active)return
+    mask.mesh.visible=active
+    face.geometry.setDrawRange(0,active?maskedCount:Infinity)
+    const depth=animal==='Duck' ? .68 : animal==='Koala' ? .76 : .82
+    face.scale.z=active ? depth : 1
+  }
   let hiddenAtNight=false
   function setSilhouette(night:boolean,hidden:boolean){
     // Remember who was hidden through dawn. Gameplay visibility still changes
@@ -896,12 +920,13 @@ function avatar(scene:T.Scene,i:number,spiritGeometry:T.BufferGeometry,animal:An
       surface=darkness.value===1?(blocked?silhouetteFaded:silhouette):(blocked?dimTransparent:dim)
     }
     if(body.material===surface)return
+    mask.fade(blocked)
     for(const depth of depthParts)depth.visible=blocked
     for(const part of parts)part.material=surface
     label.style.opacity=blocked?String(faded.opacity):''
   }
-  return {animal,color,dispose(){spirit.geometry.dispose();dispose()},root,head,label,relations,caption,meter,body,spirit,setSilhouette,setObstructing,
-    pose:arms.pose,action,skipBadge,icons,get parts(){return spirit.visible?spiritParts:parts}}
+  return {animal,color,setMasked,dispose(){spirit.geometry.dispose();dispose()},root,head,label,relations,caption,meter,body,spirit,setSilhouette,setObstructing,
+    pose:arms.pose,action,skipBadge,icons,get parts(){return spirit.visible?spiritParts:mask.mesh.visible?maskedParts:parts}}
 
 }
 function landscape(scene:T.Scene,treePlane:T.Plane){
@@ -1018,6 +1043,7 @@ function seatResults(results:ResultStage,people:ReturnType<typeof avatar>[]){
       root.rotation.y=-angle*.82
       root.visible=body.visible=head.visible=true
       spirit.visible=false
+      person.setMasked(false)
       person.setSilhouette(true,false)
       person.setObstructing(!front)
       person.pose(undefined,0,true)
@@ -1290,6 +1316,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         hero.head.position.y=1.72+.018*Math.sin(2*t)
         hero.head.rotation.set(.035*Math.sin(t*1.4),.08+.10*Math.sin(.72*t),.025*Math.sin(t),'YXZ')
         hero.pose(undefined,dt,true)
+        hero.setMasked(false)
         hero.setSilhouette(false,false)
         hero.setObstructing(false)
         renderer.render(scene,cam)
@@ -1399,6 +1426,8 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
           label.classList.toggle('ghost',dead)
         }
         const moving=(watching||!menu)&&v.visibleMotion.includes(i)
+        const packMember=v.pack.includes(v.id)&&v.pack.includes(i)
+        people[i].setMasked(night&&!dead&&moving&&packMember)
         setSilhouette(night,night&&!dead&&!moving)
         const choice=i===v.id&&preview>=0?preview:moving&&!dead?v.actions[i]:undefined
         const vote=v.phase==='Voting'
@@ -1453,7 +1482,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
           }))
         }
         const showMarkers=i!==v.id&&(!dead||!!kinds)
-        const wolf=showMarkers&&v.pack.includes(v.id)&&v.pack.includes(i)
+        const wolf=showMarkers&&packMember
         const lover=showMarkers&&v.couple.includes(i)
         const relationKey=wolf||lover?prefs.language+(wolf?'w':'')+(lover?'l':''):''
         if(relations.dataset.key!==relationKey){
