@@ -1,3 +1,4 @@
+import {waitingCanReceive} from './waiting.ts'
 import {count,type Match} from './match.ts'
 
 // Motion uses a separate unordered channel. Discard poses from a previous group.
@@ -47,9 +48,14 @@ export function roomPacket(game:Match,viewer:number,humans:number[],yaws:number[
   return bytes
 }
 
-// Spectators get head angles only, without voice levels or game actions.
-export function spectatorPacket(night:boolean,humans:number[],yaws:number[],pitches:number[]){
-  const bytes=packet(Number(night),count*2)
-  for(const i of humans)writePose(bytes,header+i*2,yaws[i],pitches[i])
+// Distinguish the public stream from a seat's packets, even in the same turn.
+export function spectatorPacket(game:Match,humans:number[],yaws:number[],pitches:number[],speechLevels:Uint8Array){
+  if(game.isNight)return
+  const bytes=packet(~game.token,count*3)
+  for(const i of humans)if(game.alive[i]){
+    const k=header+i*3
+    writePose(bytes,k,yaws[i],pitches[i])
+    if(waitingCanReceive(game,i))bytes[k+2]=speechLevels[i]
+  }
   return bytes
 }

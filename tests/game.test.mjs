@@ -1292,7 +1292,6 @@ test('only the assigned officer sounds different to each prisoner during interro
   assert.equal(g.masksVoice(o,w),false)
   nextNight(g)
   for(const speaker of g.roster)for(const listener of g.roster){
-    assert.equal(g.masksVoice(speaker,g.alive.length),speaker===o||speaker===second)
     assert.equal(g.masksVoice(speaker,listener),
       (speaker===o&&listener===w)||(speaker===second&&listener===witch))
   }

@@ -119,6 +119,9 @@ export class Match {
     return this.wolf(i)?'Pack':'Silent'
   }
   private partner(i:number){return this.prisoners.get(i)??this.officers.get(i)}
+  get mediumChatOpen(){
+    return this.phase==='Night'&&this.nightStep==='Hunt'&&this.living.some(i=>this.channel(i)==='Ghosts')
+  }
   sameChannel(a:number,b:number){
     const channel=this.channel(a)
     return channel===this.channel(b)&&(channel!=='Interrogation'||a===b||this.partner(a)===b)
@@ -130,7 +133,7 @@ export class Match {
     return this.sameChannel(listener,speaker)||(source==='Village'&&!this.alive[listener])
   }
   masksVoice(speaker:number,listener:number){
-    return this.channel(speaker)==='Interrogation'&&(listener>=count?this.prisoners.has(speaker):this.prisoners.get(speaker)===listener)
+    return this.channel(speaker)==='Interrogation'&&this.prisoners.get(speaker)===listener
   }
   chatMessage(i:number,text:string){
     const channel=this.channel(i)
@@ -613,6 +616,30 @@ export class Match {
     this.advanceIfReady(humans)
     return true
   }
+  // Only fields available to every viewer belong here, including at night.
+  publicState(){
+    const shooting=this.phase==='Hunter shot'
+    return {
+      phase:this.phase,day:this.day,nightStep:this.nightStep,token:this.token,
+      news:shooting?'':this.news,linkedDeath:shooting?-1:this.linkedDeath,waterResult:this.waterResult,
+      dayEvents:this.phase==='Night'||finished(this.phase)?this.dayEvents:[],
+      nightEvents:this.daytime()||finished(this.phase)||(shooting&&!this.isNight)?this.nightEvents:[],
+      confirmedNominations:this.phase==='Nomination'?[...this.choices.keys()]:[],
+      nominees:this.phase==='Voting'?this.nominees.filter(j=>this.alive[j]):[],
+      accused:this.accused
+    }
+  }
+  visibleActions(visibleMotion:number[]){
+    // Night gestures are visible only in the active group.
+    const actions:Record<number,number>={}
+    const publicChoices=this.phase==='Nomination'||this.phase==='Voting'
+    for(const [actor,target] of this.pointing){
+      if(visibleMotion.includes(actor))actions[actor]=target
+    }
+    if(publicChoices)for(const [actor,target] of this.choices)actions[actor]=target
+    const visibleSkips=visibleMotion.filter(actor=>this.skips.has(actor))
+    return {actions,visibleSkips}
+  }
   view(i:number,humans:number[],online:boolean){
     const shooting=this.phase==='Hunter shot'
     const myShot=shooting&&this.hunters[0]===i
@@ -622,15 +649,7 @@ export class Match {
     const partnerId=couple.includes(i)?couple.find(id=>id!==i):undefined
     const partner=partnerId===undefined?undefined:{id:partnerId,role:this.roles[partnerId]}
     const visibleMotion=this.roster.filter(actor=>this.seesMotion(i,actor))
-    // Night gestures are visible only in the active group.
-    const actions:Record<number,number>={}
-    const publicChoices=this.phase==='Nomination'||this.phase==='Voting'
-    for(const [actor,target] of this.pointing){
-      if(visibleMotion.includes(actor))actions[actor]=target
-    }
-    if(publicChoices)for(const [actor,target] of this.choices)actions[actor]=target
     const participants=this.skipParticipants(humans)
-    const visibleSkips=visibleMotion.filter(actor=>this.skips.has(actor))
     const results=finished(this.phase)?this.roster.map(id=>{
       const role=this.roles[id]
       const side=team(role,this.loverRole(id))
@@ -640,25 +659,22 @@ export class Match {
         side==='Wolf team'?this.phase==='Wolves win':this.phase==='Village wins'
       return {id,role,side,partner,won}
     }):undefined
-    return {id:i,results,waitingForReady:this.phase==='Reveal'?[...this.waitingForReady]:undefined,names:[...this.names],looks:[...this.looks],visibleMotion,actions,visibleSkips,canSkip:participants.includes(i),skipping:this.skips.has(i),nightStep:this.nightStep,isNight:this.isNight,couple,partner,linkedDeath:shooting?-1:this.linkedDeath,
-      dayEvents:this.phase==='Night'||finished(this.phase)?this.dayEvents:[],
-      nightEvents:this.daytime()||finished(this.phase)||
-        (shooting&&!this.isNight)?this.nightEvents:[],
+    return {id:i,results,waitingForReady:this.phase==='Reveal'?[...this.waitingForReady]:undefined,names:[...this.names],looks:[...this.looks],visibleMotion,...this.visibleActions(visibleMotion),canSkip:participants.includes(i),skipping:this.skips.has(i),isNight:this.isNight,couple,partner,
+      ...this.publicState(),
       mageTargets:this.roles[i]==='Wolf Mage'&&this.phase==='Night'?this.mageTargets(i):undefined,
-      dayTargets:this.dayTargets(i),scheduled:this.scheduled.get(i),waterResult:this.waterResult,
+      dayTargets:this.dayTargets(i),scheduled:this.scheduled.get(i),
       revived:shooting?[]:[...this.revived],interrogation:this.prisoners.get(i),detained:this.officers.has(i),
       arrestsLeft:this.roles[i]==='Officer'&&this.phase!=='Lobby'&&this.alive[i]?2-(this.arrests.get(i)?.used??0):undefined,
       inLoversTeam:this.inLoversTeam(i),
       silenced:this.isSilenced(i),hunter:myShot?i:-1,shotByHunter,winner:this.winner,
       recruits:[...this.recruits.get(i)??[]].filter(j=>this.alive[j]),
       recruited:[...this.recruits.values()].some(group=>group.has(i)),
-      confirmedNominations:this.phase==='Nomination'?[...this.choices.keys()]:[],
-      nominees:this.phase==='Voting'?this.nominees.filter(j=>this.alive[j]):[],
-      roster:this.roster,bots:this.bots,setup:this.setup,deck:this.deck,phase:this.phase,day:this.day,news:shooting?'':this.news,alive:[...this.alive],humans,online,
-      accused:this.accused,remaining:this.deadline?Math.max(0,this.deadline-Date.now()):0,token:this.token,
+      roster:this.roster,bots:this.bots,setup:this.setup,deck:this.deck,alive:[...this.alive],humans,online,
+      remaining:this.deadline?Math.max(0,this.deadline-Date.now()):0,
       potions:this.witchTurn(i)?{askHeal:!this.spentHeal.has(i)&&!this.healing.has(i),poison:!this.spentPoison.has(i)}:undefined,
       role:this.phase==='Lobby'?'Undealt' as const:this.roles[i],firstComparison:this.firstComparison.get(i),secret:this.secrets[i],inspectedNight:this.inspectedNight[i],
       pack:this.phase!=='Lobby'&&(this.wolf(i)||finished(this.phase))?seats.filter(j=>this.wolf(j)):[],
+      mediumChat:!this.alive[i]&&this.mediumChatOpen,
       allowed:this.allowed(i),channel:this.channel(i),choice:this.choices.get(i),targets:this.targets(i)}
   }
   private finishPairing(){

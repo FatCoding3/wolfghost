@@ -10,6 +10,7 @@
   import PointerMarker from './PointerMarker.svelte'
   import ButtonLabel from './ButtonLabel.svelte'
   import Comms from './Comms.svelte'
+  import TableButtons from './TableButtons.svelte'
   import Waiting from './Waiting.svelte'
   import Logo from './Logo.svelte'
   import ResultBanner from './ResultBanner.svelte'
@@ -165,7 +166,7 @@
       return
     }
     if(ui.panel){
-      if(!ui.menu&&!ui.watch&&key===panelKeys[ui.panel]){
+      if((!ui.menu||ui.watch)&&key===panelKeys[ui.panel]){
         e.preventDefault()
         dismissPanel()
         return
@@ -220,19 +221,7 @@
   {:else}
   {#if !ui.menu&&!revealing}
   <header class="game-bar">
-      <button id="deck" aria-label={t('Deck')} aria-keyshortcuts={panelKeys.deck} aria-haspopup="dialog" onclick={()=>show('deck')}>
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-          <path d="M6 19 2 5l10-3 1 3"/><rect x="8" y="5" width="13" height="17" rx="2"/>
-          <path d="m14.5 9 3 4.5-3 4.5-3-4.5z" fill="currentColor"/>
-        </svg>
-      </button>
-      {#if !lobby}
-        <button id="history" aria-label={t('eventHistory')} aria-keyshortcuts={panelKeys.history} aria-haspopup="dialog" onclick={()=>show('history')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 4v5h5M3.5 9a9 9 0 1 1 .2 7M12 7v5l4 2"/>
-          </svg>
-        </button>
-      {/if}
+    <TableButtons {lobby}/>
     <div>
       {#if playing&&typeof document.documentElement.requestPointerLock==='function'}
         <button id="look" aria-pressed={ui.locked} aria-keyshortcuts="L" aria-label={lookLabel} onclick={toggleLook}>
@@ -354,7 +343,7 @@
   </div>
 {/if}
 {#if ui.chatOpen}
-  {#if ui.watch&&!ui.watch.lobby}<ChatSidebar table byKey={false}/>{/if}
+  {#if ui.ghostChat||(ui.watch&&!ui.watch.lobby)}<ChatSidebar table byKey={false}/>{/if}
   <ChatSidebar byKey={chatByKey}/>
 {/if}
 <ResultBanner/>

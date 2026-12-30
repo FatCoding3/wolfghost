@@ -20,7 +20,7 @@
   const titles={couple:'Lovers',results:'matchResults',prediction:'predictionResult',history:'eventHistory',hunterNotice:'Hunter shot',report:'nightReport',role:'yourRole',partnerRole:'loverLabel',secondaryAction:'holyWater',heal:'Witch',profile:'Character',confirm:'Confirm',ballot:'Voting',deck:'Deck',setup:"gameSettings",settings:'Settings',help:'howToPlay',disconnected:'hostDisconnected',connect:'Connect'} as const
   let panel:HTMLDialogElement
   let s=$derived(ui.view)
-  let mandatory=$derived(ui.panel==='couple'||ui.panel==='prediction'||ui.panel==='report'||ui.panel==='heal'||s.phase==='Reveal')
+  let mandatory=$derived(ui.panel==='couple'||ui.panel==='prediction'||ui.panel==='report'||ui.panel==='heal'||!ui.watch&&s.phase==='Reveal')
   function dismiss(e:Event){
     if(mandatory){e.preventDefault();return}
     dismissPanel()
@@ -75,7 +75,14 @@
   {:else if ui.panel==='settings'}
     <Settings/>
   {:else if ui.panel==='deck'}
-    <DeckView deck={s.deck}/>
+    {#if ui.watch}
+      <section class="deck-total">
+        <h2>{t('Deck')}</h2>
+        <p>{t('cardCount',String(ui.watch.cardCount))}</p>
+      </section>
+    {:else}
+      <DeckView deck={s.deck}/>
+    {/if}
   {:else if ui.panel==='setup'}
     <Setup/>
   {:else if ui.panel==='connect'}
@@ -89,6 +96,9 @@
 </dialog>
 
 <style>
+  .deck-total{text-align:center}
+  .deck-total h2{margin:0 40px 12px;color:#ffe1ab}
+  .deck-total p{margin:0;font-size:18px}
   dialog.results{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:0;background:transparent}
   dialog.results::backdrop{background:transparent}
   :global(dialog:has(.hunter-notice)){width:min(390px,94vw);border-color:#caa36e;background:linear-gradient(145deg,#22314a,#10192c)}

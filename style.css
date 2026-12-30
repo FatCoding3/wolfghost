@@ -70,7 +70,7 @@ dialog :where(.bottom,.buttons,.actions) button{min-height:38px}
 .tag{position:fixed;top:0;left:0;border-radius:20px;background:#071021cc;color:#fff5de;font:bold clamp(11px,1vw,15px) system-ui;padding:5px 11px;pointer-events:none;z-index:1}
 #mic.live{box-shadow:0 0 0 2px #83f2bc,0 0 16px #76ffc966}
 #phase,header,footer,#aim,#controls{z-index:2}
-h1,h2,#identity b{font-family:Georgia,'Times New Roman',serif}
+h1,h2{font-family:Georgia,'Times New Roman',serif}
 #aim{box-shadow:0 0 0 1px #09132180}
 .action-status{margin-top:10px;font-size:14px;color:#ffdf98}
 input[type=checkbox]{width:auto;accent-color:#ffc570}
@@ -139,7 +139,7 @@ html:lang(vi) body,button:lang(vi),input:lang(vi),select:lang(vi),small:lang(vi)
   font-family:"Segoe UI",Roboto,"Noto Sans",Arial,"DejaVu Sans",sans-serif;
   line-height:1.45
 }
-html:lang(vi) :is(#title,dialog.results h1,h2,#identity b){
+html:lang(vi) :is(#title,dialog.results h1,h2){
   font-family:"Times New Roman","Noto Serif","DejaVu Serif",serif;
   line-height:1.35
 }
@@ -186,7 +186,7 @@ html:lang(vi) :is(#title,dialog.results h1,h2,#identity b){
 header{top:var(--bar-top)}
 header button{min-height:var(--bar-size)}
 header :is(#deck,#history){color:#ffda9d;border-color:#ffd18b75}
-header #history{margin-left:8px}
+header.game-bar #history{margin-left:8px}
 footer,#controls{bottom:var(--edge)}
 footer{align-items:flex-end}
 @media(max-width:550px){
@@ -202,8 +202,6 @@ footer{align-items:flex-end}
 #title{font-size:clamp(26px,3vw,40px);margin:0;text-wrap:balance}
 #news,#hint{display:block;width:fit-content;margin:5px auto;padding:4px 12px;
   border-radius:14px;background:#0a1328c9;text-wrap:balance}
-#identity{background:linear-gradient(105deg,#0a1226ec,#121c30b8);padding:8px 14px;
-  border-left:2px solid #ffd18b;border-radius:2px 12px 12px 2px;max-width:min(30vw,390px);font-size:13px}
 #secret,#hint{color:#ffda9d}
 .couple{color:#ffb2c9}
 .channel{color:#abe5ea}
@@ -218,15 +216,13 @@ footer{align-items:flex-end}
   header button,.tools button{font-size:12px;padding:7px 10px}
   #phase{width:38%}
   #title{font-size:24px}
-  #news,#hint,#identity,.roster span{font-size:12px}
-  #identity{padding:6px 9px}
+  #news,#hint,.roster span{font-size:12px}
   #controls>.gold,.lobby .actions button{font-size:14px;padding:11px 13px;min-width:0}
   .tools{gap:4px}
   .tools button{padding:8px}
 }
 @media(max-width:900px){
   #controls{bottom:calc(var(--edge) + 64px)}
-  #identity{max-width:42vw}
 }
 @media(max-width:850px) and (min-height:561px),(max-width:559px){
   #phase{top:calc(var(--bar-top) + 56px);width:94%}
@@ -237,7 +233,6 @@ footer{align-items:flex-end}
   .lobby .actions{display:grid;grid-template-columns:1fr 1fr}
   .lobby #invite{grid-column:1/-1;justify-self:center}
   .lobby .actions button{padding:12px 9px}
-  #identity{font-size:11px;max-width:40vw}
   .tools button{padding:7px;font-size:12px}
 }
 @media(max-height:560px){
@@ -251,7 +246,6 @@ footer{align-items:flex-end}
   .roster{margin:2px auto}
   .roster span{padding:3px 7px}
   #controls{bottom:var(--edge)}
-  #identity{max-width:28vw;font-size:11px}
   #controls>.gold{padding:8px}
 }
 @media(max-height:560px) and (max-width:790px) and (pointer:fine){
@@ -267,7 +261,6 @@ footer{align-items:flex-end}
   #title{font-size:17px}
 }
 @media(max-width:360px){
-  #identity{padding:5px 7px}
   .tools button{font-size:11px;padding:6px}
 }
 @media(min-width:560px) and (max-height:560px) and (orientation:landscape){

@@ -17,15 +17,15 @@ test('each link drops late and duplicate poses while tolerating gaps',()=>{
 
 test('invalid frames do not advance the cursor across spectator and seat changes',()=>{
   const cursor={},game=new Match(),angles=Array(count).fill(0)
-  const watch=()=>spectatorPacket(false,[0],angles,angles)
+  const watch=()=>spectatorPacket(game,[0],angles,angles,new Uint8Array(count))
   const old=watch()
   const room=roomPacket(game,1,[0],angles,angles,new Uint8Array(count))
   const next=watch()
-  assert.equal(readMotion(next,1,count*2,cursor),undefined)
-  assert.equal(readMotion(next,0,count*3,cursor),undefined)
+  assert.equal(readMotion(next,game.token,count*3,cursor),undefined)
+  assert.equal(readMotion(next,~game.token,count*2,cursor),undefined)
   assert.ok(readMotion(room,game.token,count*3,cursor))
-  assert.equal(readMotion(old,0,count*2,cursor),undefined)
-  assert.ok(readMotion(next,0,count*2,cursor))
+  assert.equal(readMotion(old,~game.token,count*3,cursor),undefined)
+  assert.ok(readMotion(next,~game.token,count*3,cursor))
 })
 
 test('sequence rollover accepts zero and rejects delayed pre-rollover poses',()=>{

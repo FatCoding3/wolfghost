@@ -1,6 +1,6 @@
 <script lang="ts">
   import {t,ui,start,show,panelKeys,point,aimSecondaryAction,secondaryTargets,secondaryLabel,actionKey} from './session.svelte'
-  import {statusIconUrl} from './statusIcons'
+  import PhaseBanner from './PhaseBanner.svelte'
   import Notice from './Notice.svelte'
   import {comparesPair} from './deck'
   import {finished,spare} from './match'
@@ -8,7 +8,6 @@
   let secondary=$derived(secondaryTargets(s))
   let done=$derived(finished(s.phase))
   let night=$derived(s.phase==='Night')
-  let pairing=$derived(night&&s.nightStep==='Pairing')
   let canPoint=$derived(s.phase==='Discussion'&&s.alive[s.id])
   let pointing=$derived(s.actions[s.id])
   let pointTarget=$derived(ui.target===pointing?-1:ui.target)
@@ -16,7 +15,6 @@
   let canVote=$derived(voting&&s.choice==null&&s.targets.includes(s.accused))
   let locked=$derived(s.targets.includes(ui.target))
   let enabled=$derived(done?ui.hosting||!s.online:!voting&&s.choice==null&&locked)
-  let clock=$derived(Math.floor(ui.seconds/60)+':'+String(ui.seconds%60).padStart(2,'0'))
   let label=$derived.by(()=>{
     if(done)return t(enabled?'playAgain':'waitingForHost')
     if(!s.alive[s.id]&&s.hunter!==s.id)return ''
@@ -27,16 +25,6 @@
     if(!locked&&night&&comparesPair(s.role))return t(s.firstComparison==null?'chooseFirstComparison':'chooseSecondComparison')
     if(!locked)return t('aimAtAPlayer')
     return t(actionKey(),s.names[ui.target])
-  })
-  let news=$derived.by(()=>{
-    if(s.phase==='Discussion'&&s.nightEvents.length)return ''
-    if(pairing)return t(s.role!=='Cupid'?'cupidIsChoosingTheLovers':s.couple.length===0?'chooseTheFirstLover':'chooseTheSecondLover')
-    if(night&&s.nightStep==='Lovers')return t(s.channel==='Lovers'?'youCanTalkPrivatelyNow':'theLoversAreTalking')
-    if(night&&s.role==='Hound'&&s.day===1)return t('houndFirstNight')
-    if(s.firstComparison!=null)return t('firstComparisonName',s.names[s.firstComparison])
-    if(s.dayEvents.length)return ''
-    if(voting&&s.accused===s.id)return t('theVillageIsVotingOnYou')
-    return s.news
   })
   let openedBallot=$state<number>()
   $effect(()=>{
@@ -89,26 +77,7 @@
 <svelte:window onpointerdown={down} onpointermove={move} onpointercancel={()=>clickStart=undefined}
   onclick={mouseAction} oncontextmenu={rightClick}
   onkeydown={e=>{if(e.key==='Enter'&&!ui.chatOpen&&!e.repeat&&!(e.target instanceof HTMLButtonElement)&&!(e.target instanceof HTMLInputElement)&&!e.isComposing)act()}}/>
-<section id="phase">
-  <small id="mode">
-    {#if !night||s.nightStep!=='Hunt'}{t(s.isNight?'NIGHT':'DAY')} {s.day} · {/if}
-    {s.alive.filter(Boolean).length} {t('ALIVE')}
-  </small>
-  <div class="headline">
-    <h1 id="title">{night?s.nightStep==='Hunt'?t('nightName',String(s.day)):t(s.nightStep):t(s.phase)}{voting&&s.nominees.length>1?' · '+(s.nominees.indexOf(s.accused)+1)+'/'+s.nominees.length:''}</h1>
-    {#if s.hunter>=0}<b>{s.names[s.hunter]}</b>{/if}
-    {#if !done}<time>{clock}</time>{/if}
-  </div>
-  {#if night&&s.nightStep==='Lovers'&&s.news&&!s.dayEvents.length}<div><Notice line={s.news}/></div>{/if}
-  {#if done&&s.inLoversTeam&&s.phase!=='Lovers win'&&s.phase!=='Draw'}
-    <div>{t('loversLost')}</div>
-  {/if}
-  {#if news}<span id="news"><Notice line={news}/></span>{/if}
-  {#if s.detained}<div class="detained"><img src={statusIconUrl('detained')} alt=""/>{t('detainedYourAbilitiesAreBlocked')}</div>
-  {:else if !night&&!done&&s.scheduled!=null}<div><Notice message={'scheduledPrisoner'} name={s.names[s.scheduled]}/></div>{/if}
-  {#if s.silenced}<div>{t('silencedToday')}</div>{/if}
-  {#if s.linkedDeath>=0&&!s.dayEvents.length&&!s.nightEvents.some(e=>e.kind==='heartbreak'&&e.target===s.linkedDeath)}<div><Notice message={'nameDiedOfHeartbreak'} name={s.names[s.linkedDeath]}/></div>{/if}
-</section>
+<PhaseBanner/>
 {#if ui.locked}<div id="aim" class={{lock:locked}}></div>{/if}
 <div id="controls" hidden={ui.panel==='secondaryAction'||ui.panel==='confirm'||ui.panel==='ballot'||ui.panel==='heal'}>
   {#if s.results}<button class="results" onclick={()=>show('results')}>{t('matchResults')}</button>{/if}
@@ -138,12 +107,7 @@
 </div>
 <style>
   .results{display:block;margin:0 auto 6px}
-  .detained img{width:26px;vertical-align:middle;margin-right:5px}
   .water-action{display:block;margin:0 auto 6px;padding:8px 14px}
   .point-control{font-size:13px;color:#ffda9d}
   #point{font-size:13px;padding:9px 15px;margin-top:4px;color:#ffda9d}
-  .headline b{color:#ffda8c}
-  .headline{display:flex;align-items:center;justify-content:center;gap:12px;margin:3px 0}
-  time{font:700 clamp(16px,2vw,23px)/1.2 system-ui;font-variant-numeric:tabular-nums;
-    color:#ffda9d;border-left:1px solid #ffda9d70;padding-left:12px}
 </style>

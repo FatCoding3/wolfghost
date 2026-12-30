@@ -9,14 +9,16 @@
   let say=$state<HTMLInputElement>()
   let text=$state('')
   let s=$derived(ui.view)
-  let allowed=$derived(!!ui.watch||s.allowed)
+  let ghosts=$derived(ui.ghostChat)
+  let toMedium=$derived(table&&ghosts&&s.mediumChat)
+  let allowed=$derived(table?toMedium:!!ui.watch||s.allowed)
   let follow=true
   let current=$derived(chatStage(s,ui.watch))
-  let split=$derived(!!ui.watch&&!ui.watch.lobby)
-  let messages=$derived(table?ui.tableMessages:ui.messages)
+  let split=$derived(ghosts||!!ui.watch&&!ui.watch.lobby)
+  let messages=$derived(table?(ghosts?ui.messages:ui.tableMessages):ghosts?ui.ghostMessages:ui.messages)
   let last=$derived(messages.at(-1))
-  let pendingDivider=$derived(!table&&!sameStage(last?.stage,current))
-  let audience=$derived(ui.watch?(ui.watch.lobby?'Everyone':'Waiting room'):s.channel)
+  let pendingDivider=$derived((!split||toMedium)&&!sameStage(last?.stage,current))
+  let audience=$derived(table?(toMedium?'Medium':'Read only'):ghosts?'Ghosts only':ui.watch?(ui.watch.lobby?'Everyone':'Waiting room'):s.channel)
   // A private draft must never carry over to a different audience.
   $effect(()=>{if(audience)text=''})
 
@@ -35,7 +37,7 @@
     e.preventDefault()
     if(!allowed||!text.trim())return
     follow=true
-    chat(text)
+    chat(text,toMedium)
     text=''
     say?.focus()
   }
@@ -67,34 +69,41 @@
   </span>
 {/snippet}
 
-<aside class={{table,split}} id={table?'table-chat':'chat-sidebar'} aria-labelledby={table?'table-title':'chat-title'}>
+<aside class={{table,split,toMedium}} id={table?'table-chat':'chat-sidebar'} aria-labelledby={table?'table-title':'chat-title'}>
   <div class="top">
     {#if table}
-      <h2 id="table-title">{t('matchChat')}</h2>
+      <h2 id="table-title">{t(ghosts?'playerChat':'matchChat')}</h2>
     {:else}
-    <h2 id="chat-title">{t(split?'Waiting room':'Chat')}</h2>
+    <h2 id="chat-title">{t(ghosts?'Ghosts':split?'Waiting room':'Chat')}</h2>
     <button class="close" aria-label={t('Close')} onclick={()=>ui.chatOpen=false}></button>
     {/if}
   </div>
   <div class="log" id={table?'table-log':'log'} role="log" bind:this={log}
     onscroll={()=>follow=log.scrollHeight-log.scrollTop-log.clientHeight<32}>
     {#each messages as group (group)}
-      <details open>
-        <summary>{@render divider(group.stage,true)}</summary>
+      {#snippet rows()}
         {#each group.lines as line}
           {@render chatRow(chatLine(ui.settings.language,line))}
         {/each}
-      </details>
+      {/snippet}
+      {#if group.stage.title==='Waiting room'||group.stage.title==='Ghosts'}
+        {@render rows()}
+      {:else}
+        <details open>
+          <summary>{@render divider(group.stage,true)}</summary>
+          {@render rows()}
+        </details>
+      {/if}
     {/each}
     {#if pendingDivider}
       {@render divider(current)}
     {/if}
     {#if !last}<div class="empty">{t('noMessagesYet')}</div>{/if}
   </div>
-  {#if !table}
+  {#if !table||toMedium}
   <form onsubmit={send}>
-    <input id="say" bind:this={say} bind:value={text} maxlength="200" autocomplete="off" disabled={!allowed}
-      placeholder={allowed?t(byKey?'pressEnterToType':'Message'):t('chatPaused')} onfocus={()=>byKey=false} aria-label={t('Message')}/>
+    <input id={table?'medium-say':'say'} bind:this={say} bind:value={text} maxlength="200" autocomplete="off" disabled={!allowed}
+      placeholder={toMedium?t('messageMedium'):allowed?t(byKey?'pressEnterToType':'Message'):t('chatPaused')} onfocus={()=>byKey=false} aria-label={t(toMedium?'messageMedium':'Message')}/>
     <button class="gold" disabled={!allowed||!text.trim()}>{t('Send')}</button>
   </form>
   {/if}
@@ -106,6 +115,7 @@
     display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:linear-gradient(155deg,#1a2942f7,#091324f5);
     border:1px solid #ffd18b66;border-radius:18px;box-shadow:0 14px 36px #03081566}
   .table{right:calc(3% + clamp(270px,29vw,380px) + 10px);grid-template-rows:auto minmax(0,1fr)}
+  .table.toMedium{grid-template-rows:auto minmax(0,1fr) auto}
   .split .top{min-height:66px}
   .top,form{display:flex;align-items:center;gap:9px;padding:12px}
   .top{border-bottom:1px solid #ffffff1c}

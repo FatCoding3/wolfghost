@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {appendChat,chatStage,sameStage} from '../chat.ts'
+import {Match} from '../match.ts'
+import {appendChat,chatStage,playerChat,sameStage} from '../chat.ts'
 import {translate} from '../i18n.ts'
 
 const night={phase:'Night',channel:'Pack',isNight:true,day:1,nightStep:'Hunt'}
@@ -25,4 +26,64 @@ test('chat separates private audiences and uses only waiting room context for sp
   assert.equal(chatStage(night,{lobby:false}).title,'Waiting room')
   assert.equal(chatStage(day,{lobby:true}).title,'Lobby')
   assert.equal(sameStage(chatStage(day,null),chatStage({...day,phase:'Voting'},null)),false)
+})
+
+function chatRoom(){
+  const game=new Match()
+  game.roster=[0,1,2,3,4,5]
+  game.alive[0]=game.alive[1]=false
+  game.roles[2]='Medium'
+  game.roles[3]='Werewolf'
+  game.roles[4]='Officer'
+  game.enter('Discussion','',60)
+  return game
+}
+
+test('ghosts receive public village text one way, never private night channels',()=>{
+  const game=chatRoom()
+  assert.deepEqual(playerChat(game,5,'hello').recipients,game.roster)
+  assert.equal(playerChat(game,5,'hello').stage.title,'Discussion')
+  assert.deepEqual(playerChat(game,0,'secret').recipients,[0,1])
+  assert.equal(playerChat(game,0,'wrong pane',true),undefined)
+  game.night('Hunt')
+  assert.deepEqual(playerChat(game,3,'pack').recipients,[3])
+  assert.equal(playerChat(game,5,'silent'),undefined)
+  game.lovers=[2,5]
+  game.night('Lovers')
+  assert.deepEqual(playerChat(game,2,'private').recipients,[2,5])
+  assert.equal(playerChat(game,0,'unavailable',true),undefined)
+})
+
+test('only explicit replies reach a Medium, and all exchanges use the left pane',()=>{
+  const game=chatRoom()
+  game.night('Hunt')
+  assert.equal(game.view(0,game.roster,true).mediumChat,true)
+  const secret=playerChat(game,1,'ghosts only')
+  assert.equal(secret.stage.title,'Ghosts')
+  assert.deepEqual(secret.recipients,[0,1])
+  assert.ok(game.canHear(2,1))
+  for(const message of [playerChat(game,2,'question'),playerChat(game,0,'answer',true)]){
+    assert.equal(message.stage.title,'mediumAndGhosts')
+    assert.equal(message.stage.period,'nightName')
+    assert.deepEqual(message.recipients,[0,1,2])
+  }
+  assert.equal(playerChat(game,3,'forged reply',true),undefined)
+  game.prisoners.set(4,2)
+  game.officers.set(2,4)
+  assert.equal(game.view(0,game.roster,true).mediumChat,false)
+  assert.deepEqual(playerChat(game,2,'interrogation').recipients,[2,4])
+  assert.equal(playerChat(game,0,'blocked',true),undefined)
+  assert.deepEqual(playerChat(game,0,'still private').recipients,[0,1])
+})
+
+test('revived players stop receiving private ghost text and dead Mediums cannot open a session',()=>{
+  const game=chatRoom()
+  game.night('Hunt')
+  game.alive[0]=true
+  game.alive[2]=false
+  assert.equal(game.mediumChatOpen,false)
+  assert.deepEqual(playerChat(game,1,'private').recipients,[1,2])
+  assert.equal(playerChat(game,1,'no living Medium',true),undefined)
+  game.enter('Village wins','',0)
+  assert.deepEqual(playerChat(game,1,'everyone').recipients,game.roster)
 })

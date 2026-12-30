@@ -120,7 +120,7 @@ test('push-to-talk stays pressed and daytime transitions keep their shorter paus
   assert.equal(voice.mic.enabled,false)
 })
 
-test('host mixes three voice groups independently for a waiting guest',t=>{
+test('waiting guest hears living discussion and waiting voices while host still hears ghosts',t=>{
   const {voice,match,gate,update}=setup(t)
   const listener=seats.length
   match.alive[2]=true
@@ -135,17 +135,17 @@ test('host mixes three voice groups independently for a waiting guest',t=>{
   update()
   // The host is a ghost and hears both players, but cannot hear the waiting guest.
   const routes=()=>Array.from(voice.paths.values(),path=>path.group)
-  assert.deepEqual(routes(),[1,0,1,0,2])
+  assert.deepEqual(routes(),[1,0,0,2])
   assert.equal(gain.value,.5)
   voice.setPlayerLevels(seats.map(i=>i===2?0:100))
   update()
   assert.equal(gain.value,0)
-  assert.deepEqual(routes(),[1,1,2])
+  assert.deepEqual(routes(),[1,2])
   voice.setPlayerLevels(seats.map(i=>i===2?50:100))
   match.alive[2]=false
   update()
   assert.equal(gain.value,.5)
-  assert.deepEqual(routes().sort(),[1,1,1,1,2])
+  assert.deepEqual(routes().sort(),[1,1,2])
 })
 
 test('group sliders adjust local gain without changing outgoing levels',t=>{

@@ -1311,8 +1311,9 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
       const third=watching||prefs.cameraView!=='First person'&&!menu
       const front=watching?!overview&&showFront:third&&prefs.cameraView==='Front view'
       const human=v.humans.includes(anchor)
-      const look=watching&&!overview?(human?yaws[anchor]:Math.sin(t*.84+anchor*6.8)*.72):yaw
-      const incline=watching&&!overview?(human?pitches[anchor]:Math.sin(t*1.28+anchor)*.095):pitch
+      const fixedView=watching&&!overview&&!v.visibleMotion.includes(anchor)
+      const look=fixedView?0:watching&&!overview?(human?yaws[anchor]:Math.sin(t*.84+anchor*6.8)*.72):yaw
+      const incline=fixedView?0:watching&&!overview?(human?pitches[anchor]:Math.sin(t*1.28+anchor)*.095):pitch
       // Keep the networked head pose within its normal range while looking down.
       const down=watching||menu||v.phase==='Lobby'?0:T.MathUtils.smoothstep(-pitch,.4,.68)
       const heading=seatAngle+look
@@ -1397,7 +1398,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
           body.visible=head.visible=!dead
           label.classList.toggle('ghost',dead)
         }
-        const moving=watching||!menu&&v.visibleMotion.includes(i)
+        const moving=(watching||!menu)&&v.visibleMotion.includes(i)
         setSilhouette(night,night&&!dead&&!moving)
         const choice=i===v.id&&preview>=0?preview:moving&&!dead?v.actions[i]:undefined
         const vote=v.phase==='Voting'
@@ -1437,7 +1438,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         const y=((1-point.y)*innerHeight/2-(tall?14:0)).toFixed(2)
         label.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
         const name=v.names[i]
-        const kinds=reportOpen||watching?undefined:statuses[i]
+        const kinds=reportOpen?undefined:statuses[i]
         const key=kinds?kinds.join(',')+'|'+prefs.language+'|'+name:''
         if(icons.dataset.key!==key){
           icons.dataset.key=key
