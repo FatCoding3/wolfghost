@@ -185,7 +185,7 @@ const dark=0x282234,ivory=0xffefcf,gold=0xffaa38
 // Secondary fur and feather colours. Bare skin, eyes, beaks and claws stay plain.
 const furColors=new Set([ivory,dark,0xfff1d6,0xfff9ec,0x985536,0x814124,0xa2582e,
   0x482638,0x271d2c,0x524d76,0x586076,0x60677c,0x50486d,0xe9dfce,0xf6eddd,
-  0xee4e28,0xeac7a4,0x603730,0xce8851,0x455477,0xad6d45,0xd39da9])
+  0xee4e28,0xeac7a4,0x603730,0xce8851,0xb2a8ac,0xad6d45,0xd39da9])
 // Shoulder span, forelimb width and relaxed direction vary with the animal.
 const builds={
   Fox:     {fur:0xe77532,span:.38,width:.128,spread:-.2,reach:.68},
@@ -197,7 +197,7 @@ const builds={
   Cat:     {fur:0x8986ad,span:.34,width:.117,spread:-.17,reach:.66},
   Koala:   {fur:0x9faebe,span:.42,width:.166,spread:-.48,reach:.68},
   Frog:    {fur:0x82c94d,span:.31,width:.084,spread:-.09,reach:.82},
-  Penguin: {fur:0x293650,span:.42,width:.154,spread:.45,reach:.16},
+  Penguin: {fur:0x363344,span:.47,width:.17,spread:-.155,reach:.405},
   Dog:     {fur:0xd8954a,span:.403,width:.147,spread:-.155,reach:.7},
   Mouse:   {fur:0x9891a2,span:.29,width:.089,spread:-.35,reach:.68},
   Duck:    {fur:0xfff9ed,span:.446,width:.143,spread:0,reach:-1},
@@ -236,8 +236,16 @@ function forelimb(m:Model,animal:Limbed,side:number){
     return
   }
   if(animal==='Penguin'){
-    oval(fur,0,0,.36,.146,.119,.508)
-    oval(0x455477,0,.025,.58,.101,.083,.31)
+    // Bow the flipper over the belly and taper the rounded tip along local +Z.
+    const wing=new T.SphereGeometry(1,20,16).rotateX(Math.PI/2)
+    const pos=wing.attributes.position
+    for(let i=0;i<pos.count;i++){
+      const z=pos.getZ(i)
+      pos.setX(i,pos.getX(i)*(1-.18*z))
+      pos.setY(i,pos.getY(i)+.42*(1-z*z))
+    }
+    wing.computeVertexNormals()
+    m.add(wing,0xb2a8ac,0,0,.305,w,.116,.365)
     return
   }
   oval(fur,-w*.22,0,.112,w,w,.229)
@@ -304,7 +312,8 @@ function makeArms(body:T.Mesh,animal:Limbed,liftCape:ReturnType<typeof capeMotio
     const arm=m.mesh(body)
     // Keep the pivot in the breast, above the mass of the folded wing.
     if(duck)arm.geometry.translate(0,-.106,.057)
-    arm.position.set(side*(duck?span:span-.036),duck?1.091:bird?1.119:1.15,duck?.298:bird?.078:.034)
+    if(animal==='Penguin')arm.position.set(side*(span-.036),1.065,.245)
+    else arm.position.set(side*(duck?span:span-.036),duck?1.091:bird?1.119:1.15,duck?.298:bird?.078:.034)
     if(duck)arm.rotation.set(.245,side*3.124,0,'YXZ')
     else arm.quaternion.setFromUnitVectors(forward,new T.Vector3(side*spread,-.76,reach).normalize())
     const rest=arm.quaternion.clone()
@@ -426,7 +435,30 @@ function hippoFace(m:Model){
   }))
   m.add(new T.TubeGeometry(smile,24,.009,6,false),0x603948,0,0,0,1,1,1)
 }
+function penguinFace(m:Model){
+  // Colour a single continuous surface so the cheeks wrap around the head.
+  const cap=builds.Penguin.fur
+  m.add(new T.SphereGeometry(1,80,48),cap,0,0,.108,.577,.524,.536)
+  const {position,color}=m.parts[0].attributes
+  const cream=new T.Color(0xfff1d6),tint=new T.Color()
+  for(let i=0;i<position.count;i++){
+    const x=Math.abs(position.getX(i)),y=position.getY(i)
+    if(position.getZ(i)<.108)continue
+    const cheek=Math.hypot((x-.249)/.223,(y+.096)/.33)
+    const chin=Math.hypot(x/.432,(y+.262)/.197)
+    const blend=1-T.MathUtils.smoothstep(Math.min(cheek,chin),.86,1.115)
+    tint.setHex(cap).lerp(cream,blend)
+    color.setXYZ(i,tint.r,tint.g,tint.b)
+  }
+  for(const side of [-1,1]){
+    m.add(new T.SphereGeometry(1,16,12),0x211b29,side*.232,-.045,.602,.057,.069,.045,0,side*.37)
+    m.add(ball(),0xfff9ed,side*.246-.012,-.023,.643+side*.004,.015,.016,.009)
+  }
+  m.add(ball(),0x302733,0,-.15,.67,.105,.05,.107)
+  m.add(new T.IcosahedronGeometry(1,2),0x50414a,0,-.114,.675,.134,.066,.117)
+}
 function animalFace(m:Model,animal:Limbed){
+  if(animal==='Penguin')return penguinFace(m)
   if(animal==='Hippo')return hippoFace(m)
   if(animal==='Duck')return duckFace(m)
   const ink=0x221c30,cream=0xfff1d6,pink=0xf18b95
@@ -500,8 +532,6 @@ function animalFace(m:Model,animal:Limbed){
       oval(cream,s*.236,.311,.145,.144,.532,.055)
       oval(pink,s*.316,.006,.072,.04,.595,.022)
       oval(0x366239,s*.057,.04,.018,.025,.677,.014)
-    }else if(animal==='Penguin'){
-      oval(cream,s*.147,-.045,.237,.327,.548,.128,-s*.34)
     }else if(animal==='Pig'){
       ear(pink,.353,.29,.129,.217,.79)
       oval(0xbc576b,s*.374,.314,.07,.119,.358,.046,-s*.79)
@@ -537,7 +567,7 @@ function animalFace(m:Model,animal:Limbed){
     oval(fur,0,-.058,.137,.105,.671,.134)
     oval(ink,0,-.084,.083,.055,.805,.049)
     oval(0xa48179,-.018,-.062,.027,.011,.849,.008)
-  }else if(animal==='Owl'||animal==='Penguin'){
+  }else if(animal==='Owl'){
     gem(0xff9735,0,-.107,.097,.128,.704,.12)
   }else if(animal==='Pig'){
     oval(pink,0,-.113,.197,.128,.689,.099)
@@ -556,7 +586,7 @@ function animalFace(m:Model,animal:Limbed){
 // back, leaving the forelimbs free to lift through the front opening.
 function cloak(m:Model,animal:Animal,coat:number,width:number,depth:number){
   const snake=animal==='Snake'
-  const shoulder=snake?.465:Math.max(width+.1,builds[animal].span+builds[animal].width+.074)+(animal==='Penguin'?.088:animal==='Chicken'?.082:animal==='Duck'?.042:0)
+  const shoulder=snake?.465:Math.max(width+.1,builds[animal].span+builds[animal].width+.074)+(animal==='Chicken'?.082:animal==='Duck'?.042:0)
   const support=snake||['Owl','Chicken','Duck','Penguin'].includes(animal)?0:.087
   const chest=snake?.26:animal==='Duck'?.59:Math.max(.49,depth*1.15)
   const shadow=new T.Color(coat).multiplyScalar(.47).getHex()
@@ -635,12 +665,15 @@ function seatedBody(m:Model,animal:Limbed,coat:number){
     m.add(avatarOval(animal,Math.max(w,h,d)),c,x,y,z,w,h,d,rz,0,rx)
   const bird=plumage(animal)
   const stout=animal==='Hippo'||animal==='Elephant'||animal==='Panda'||animal==='Pig'||animal==='Koala'
-  const width={Fox:.43,Rabbit:.414,Panda:.584,Tiger:.5,Owl:.503,Deer:.34,Cat:.388,Koala:.49,Frog:.382,Penguin:.46,Pig:.541,Dog:.468,Mouse:.347,Duck:.5,Chicken:.436,Elephant:.573,Hippo:.548}[animal]
-  const depth=stout?.528:bird?.43:animal==='Deer'?.29:.382
+  const width={Fox:.43,Rabbit:.414,Panda:.584,Tiger:.5,Owl:.503,Deer:.34,Cat:.388,Koala:.49,Frog:.382,Penguin:.565,Pig:.541,Dog:.468,Mouse:.347,Duck:.5,Chicken:.436,Elephant:.573,Hippo:.548}[animal]
+  const depth=animal==='Penguin'?.482:stout?.528:bird?.43:animal==='Deer'?.29:.382
   if(animal==='Duck'){
     m.add(new T.IcosahedronGeometry(1,3),fur,0,.785,.041,.55,.55,.668,0,0,.12)
     oval(fur,0,1.409,.084,.274,.416,.28)
     for(const j of [-1,0,1])oval(fur,j*.121,.841,-.633,.146,.15,.423,0,.39)
+  }else if(animal==='Penguin'){
+    m.add(new T.IcosahedronGeometry(1,3),0xb2a8ac,0,.794,.047,width,.581,depth)
+    m.add(new T.IcosahedronGeometry(1,3),0xfff1d6,0,.745,.266,.374,.485,.305)
   }else if(bird){
     oval(fur,0,.848,0,width,.667,depth)
     const breast=animal==='Chicken'?0xee4e28:ivory
@@ -681,9 +714,8 @@ function seatedBody(m:Model,animal:Limbed,coat:number){
         oval(0xb17038,s*.185,.345,.341,.089,.184,.107)
         for(const j of [-1,0,1])oval(gold,s*.185+j*.08,.228,.456,.057,.069,.196)
       }else{
-        oval(fur,s*.193,.265,.23,.138,.165,.134)
-        oval(gold,s*.234,.178,.363,.229,.091,.318)
-        for(const j of [-1,0,1])oval(gold,s*.234+j*.124,.169,.567,.1,.066,.159)
+        oval(fur,s*.232,.332,.363,.129,.116,.166)
+        for(const j of [-1,0,1])oval(fur,s*.232+j*.075,.28,.476-.029*j*j,.052,.078,.108,0,.41)
       }
     }else if(animal==='Hippo'){
       oval(fur,s*.252,.385,.255,.181,.272,.213)
@@ -848,8 +880,9 @@ function figure(animal:Animal,coat:number){
   return {root,head,...model,dispose}
 }
 function seatedFigure(m:Model,root:T.Group,head:T.Group,animal:Limbed,coat:number){
-  m.add(cylinder(.82),0x533943,0,.34,-.12,.56,.64,.48)
-  m.add(cylinder(.92),0x291f34,0,.59,-.12,.6,.12,.5)
+  const seat=animal==='Penguin'?.76:1
+  m.add(cylinder(.82),0x533943,0,.34*seat,-.12,.56,.64*seat,.48)
+  m.add(cylinder(.92),0x291f34,0,.59*seat,-.12,.6*seat,.12*seat,.5)
   const fabric=seatedBody(m,animal,coat)
   const body=m.mesh(root)
   const arms=makeArms(body,animal,capeMotion(body,animal,fabric))
