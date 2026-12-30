@@ -909,16 +909,16 @@ test('lobby disconnect releases the name and appearance for a new guest',()=>{
   assert.ok(g.setProfile(0,{name:'Linh',animal:'Panda',color:5}))
 })
 
-test('the five new avatars are available to every player in the room',()=>{
+test('the additional avatars are available to every player in the room',()=>{
   const g=new Match()
-  const animals=['Dog','Mouse','Duck','Chicken','Elephant']
-  const labels=['Chó','Chuột','Vịt','Gà','Voi']
+  const animals=['Dog','Mouse','Duck','Chicken','Elephant','Hippo']
+  const labels=['Chó','Chuột','Vịt','Gà','Voi','Hà mã']
   animals.forEach((animal,id)=>{
     assert.ok(g.setProfile(id,{name:names[id],animal,color:id}))
     assert.equal(translate('vi',animal),labels[id])
   })
   startPlaying(g)
-  assert.deepEqual(g.view(5,seats,true).looks.slice(0,5).map(look=>look.animal),animals)
+  assert.deepEqual(g.view(5,seats,true).looks.slice(0,animals.length).map(look=>look.animal),animals)
 })
 
 function witchGame(){

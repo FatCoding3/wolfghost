@@ -136,6 +136,7 @@ class Model {
 }
 const ball=()=>new T.IcosahedronGeometry(1,1)
 function avatarOval(animal:Animal,radius:number){
+  if(animal==='Hippo'&&radius>.1)return new T.IcosahedronGeometry(1,2)
   if(hasCoat(animal)||radius<=.18)return ball()
   return new T.IcosahedronGeometry(1,radius>.4?4:radius>.32?3:2)
 }
@@ -182,7 +183,7 @@ const dark=0x282234,ivory=0xffefcf,gold=0xffaa38
 // Secondary fur and feather colours. Bare skin, eyes, beaks and claws stay plain.
 const furColors=new Set([ivory,dark,0xfff1d6,0xfff9ec,0x985536,0x814124,0xa2582e,
   0x482638,0x271d2c,0x524d76,0x586076,0x60677c,0x50486d,0xe9dfce,0xf6eddd,
-  0xee4e28,0xeac7a4,0x603730,0xce8851,0x455477,0xad6d45])
+  0xee4e28,0xeac7a4,0x603730,0xce8851,0x455477,0xad6d45,0xd39da9])
 // Shoulder span, forelimb width and relaxed direction vary with the animal.
 const builds={
   Fox:     {fur:0xe77532,span:.38,width:.128,spread:-.2,reach:.68},
@@ -199,6 +200,7 @@ const builds={
   Mouse:   {fur:0x9891a2,span:.29,width:.089,spread:-.35,reach:.68},
   Duck:    {fur:0xfff9ed,span:.446,width:.143,spread:0,reach:-1},
   Chicken: {fur:0xd43821,span:.4,width:.18,spread:.28,reach:.29},
+  Hippo:   {fur:0xaba0bf,span:.483,width:.15,spread:-.11,reach:.67},
   Elephant:{fur:0x879dbb,span:.465,width:.165,spread:-.12,reach:.69},
   Pig:     {fur:0xffb0af,span:.42,width:.141,spread:-.09,reach:.65}
 }
@@ -238,7 +240,9 @@ function forelimb(m:Model,animal:Animal,side:number){
   }
   oval(fur,-w*.22,0,.112,w,w,.229)
   oval(fur,0,0,.411,w,w,.301)
-  if(animal==='Elephant'){
+  if(animal==='Hippo'){
+    oval(fur,0,0,.584,.156,.15,.194)
+  }else if(animal==='Elephant'){
     oval(fur,0,0,.577,.174,.168,.237)
     for(const j of [-1,0,1])oval(0xe1d4ca,j*.084,.069,.751,.049,.07,.049)
   }else if(animal==='Mouse'){
@@ -303,7 +307,7 @@ function makeArms(body:T.Mesh,animal:Animal,liftCape:ReturnType<typeof capeMotio
     else arm.quaternion.setFromUnitVectors(forward,new T.Vector3(side*spread,-.76,reach).normalize())
     const rest=arm.quaternion.clone()
     // Wings and cloven hooves point with their own tips.
-    const digit=!['Owl','Penguin','Pig','Deer','Frog','Duck','Chicken','Elephant'].includes(animal)
+    const digit=!['Owl','Penguin','Pig','Deer','Frog','Duck','Chicken','Elephant','Hippo'].includes(animal)
     const tip=animal==='Mouse'?0xf5a5a8:animal==='Fox'||animal==='Panda'?dark:animal==='Koala'?0x586076:ivory
     let finger:T.Mesh|undefined
     if(digit){
@@ -397,7 +401,31 @@ function tigerStripe(m:Model,x:number,y:number,w:number,h:number,angle:number){
   g.normalizeNormals()
   m.add(g,0x271d2c,0,0,0,1,1,1)
 }
+function hippoFace(m:Model){
+  const fur=builds.Hippo.fur
+  const oval=(color:number,x:number,y:number,z:number,w:number,h:number,d:number,rz=0)=>
+    m.add(new T.SphereGeometry(1,16,12),color,x,y,z,w,h,d,rz)
+  m.add(new T.SphereGeometry(1,32,20),fur,0,.02,.124,.548,.486,.493)
+  m.add(new T.SphereGeometry(1,32,20),0xd39da9,0,-.153,.514,.464,.291,.286)
+  for(const side of [-1,1]){
+    oval(fur,side*.368,.434,.154,.116,.117,.091)
+    oval(0xf6a397,side*.368,.434,.224,.068,.069,.031)
+    oval(0x241b26,side*.305,.125,.524,.067,.068,.061)
+    oval(0xfff8e2,side*.305-.014,.149,.58,.016,.016,.01)
+    oval(0xe8acaf,side*.199,.005,.72,.067,.056,.036)
+    oval(0x764550,side*.199,.006,.749,.041,.032,.015)
+    oval(0xffedcc,side*.18,-.291,.749,.041,.051,.029,side*.19)
+  }
+  // Follow the surface of the muzzle so the smile wraps around both cheeks.
+  const smile=new T.CatmullRomCurve3(Array.from({length:17},(_,i)=>{
+    const t=(i-8)/8,x=.276*t,y=-.268+.059*t*t+.03*t**6
+    const z=.514+.286*Math.sqrt(1-(x/.464)**2-((y+.153)/.291)**2)
+    return new T.Vector3(x,y,z)
+  }))
+  m.add(new T.TubeGeometry(smile,24,.009,6,false),0x603948,0,0,0,1,1,1)
+}
 function animalFace(m:Model,animal:Animal){
+  if(animal==='Hippo')return hippoFace(m)
   if(animal==='Duck')return duckFace(m)
   const ink=0x221c30,cream=0xfff1d6,pink=0xf18b95
   const fur=animal==='Panda'?0xfff9ec:animal==='Owl'?0x985536:builds[animal].fur
@@ -596,8 +624,8 @@ function seatedBody(m:Model,animal:Animal,coat:number){
   const oval=(c:number,x:number,y:number,z:number,w:number,h:number,d:number,rz=0,rx=0)=>
     m.add(avatarOval(animal,Math.max(w,h,d)),c,x,y,z,w,h,d,rz,0,rx)
   const bird=plumage(animal)
-  const stout=animal==='Elephant'||animal==='Panda'||animal==='Pig'||animal==='Koala'
-  const width={Fox:.43,Rabbit:.414,Panda:.584,Tiger:.5,Owl:.503,Deer:.34,Cat:.388,Koala:.49,Frog:.382,Penguin:.46,Pig:.541,Dog:.468,Mouse:.347,Duck:.5,Chicken:.436,Elephant:.573}[animal]
+  const stout=animal==='Hippo'||animal==='Elephant'||animal==='Panda'||animal==='Pig'||animal==='Koala'
+  const width={Fox:.43,Rabbit:.414,Panda:.584,Tiger:.5,Owl:.503,Deer:.34,Cat:.388,Koala:.49,Frog:.382,Penguin:.46,Pig:.541,Dog:.468,Mouse:.347,Duck:.5,Chicken:.436,Elephant:.573,Hippo:.548}[animal]
   const depth=stout?.528:bird?.43:animal==='Deer'?.29:.382
   if(animal==='Duck'){
     m.add(new T.IcosahedronGeometry(1,3),fur,0,.785,.041,.55,.55,.668,0,0,.12)
@@ -613,10 +641,12 @@ function seatedBody(m:Model,animal:Animal,coat:number){
       }
     }
   }else{
-    if(cartoon(animal))m.add(new T.IcosahedronGeometry(1,2),fur,0,.878,0,width,.566,depth)
+    if(animal==='Hippo')m.add(new T.SphereGeometry(1,24,16),fur,0,.856,0,width,.566,depth)
+    else if(cartoon(animal))m.add(new T.IcosahedronGeometry(1,2),fur,0,.878,0,width,.566,depth)
     else oval(fur,0,.878,0,width,.566,depth)
     const belly=animal==='Frog'?0xd9ef81:animal==='Pig'?0xffd0c3:ivory
-    oval(belly,0,.872,depth*.8,width*.55,.36,depth*.32)
+    if(animal==='Hippo')m.add(new T.SphereGeometry(1,24,16),0xfff9ec,0,.768,.283,.427,.41,.28)
+    else oval(belly,0,.872,depth*.8,width*.55,.36,depth*.32)
     if(animal==='Panda')oval(dark,0,1.074,0,.51,.212,.489)
   }
   const start=m.parts.reduce((n,g)=>n+g.attributes.position.count,0)
@@ -645,6 +675,10 @@ function seatedBody(m:Model,animal:Animal,coat:number){
         oval(gold,s*.234,.178,.363,.229,.091,.318)
         for(const j of [-1,0,1])oval(gold,s*.234+j*.124,.169,.567,.1,.066,.159)
       }
+    }else if(animal==='Hippo'){
+      oval(fur,s*.252,.385,.255,.181,.272,.213)
+      oval(fur,s*.252,.22,.41,.19,.134,.224)
+      for(const j of [-1,0,1])oval(0xffdeb9,s*.252+j*.104,.174,.61-.034*j*j,.04,.046,.033)
     }else if(animal==='Elephant'){
       oval(fur,s*.29,.476,.352,.236,.255,.328)
       oval(fur,s*.29,.327,.565,.223,.237,.19)
@@ -786,7 +820,7 @@ function figure(animal:Animal,coat:number){
   const arms=makeArms(body,animal,capeMotion(body,animal,fabric))
   const head=new T.Group();head.position.y=1.72;root.add(head)
   animalFace(m,animal)
-  if(hasCoat(animal)&&!plumage(animal)){
+  if(hasCoat(animal)&&!plumage(animal)&&animal!=='Hippo'){
     const fur=animal==='Panda'?0xfff9ec:builds[animal].fur
     const long=animal==='Fox'||animal==='Cat'||animal==='Koala'
     if(animal!=='Dog'&&animal!=='Mouse'){

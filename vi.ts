@@ -92,6 +92,7 @@ export const messages={
   Duck:'Vịt',
   Chicken:'Gà',
   Elephant:'Voi',
+  Hippo:'Hà mã',
   clickACardToAddIt:'Nhấn vào thẻ để thêm',
   clickACardToRemoveIt:'Nhấn vào thẻ để bỏ',
   addName:'Thêm {name}',
