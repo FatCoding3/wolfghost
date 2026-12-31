@@ -911,8 +911,9 @@ test('lobby disconnect releases the name and appearance for a new guest',()=>{
 
 test('the additional avatars are available to every player in the room',()=>{
   const g=new Match()
-  const animals=['Dog','Mouse','Duck','Chicken','Elephant','Hippo','Snake','WhiteCat','Cat']
-  const labels=['Chó','Chuột','Vịt','Gà','Voi','Hà mã','Rắn','Mèo trắng','Mèo tím']
+  const animals=['Dog','Mouse','Duck','Chicken','Elephant','Hippo','Snake','WhiteCat','GrayCat','Cat']
+  const labels=['Chó','Chuột','Vịt','Gà','Voi','Hà mã','Rắn','Mèo trắng','Mèo xám','Mèo tím']
+  assert.equal(translate('en','GrayCat'),'Gray Cat')
   assert.equal(translate('en','WhiteCat'),'White Cat')
   assert.equal(translate('en','Cat'),'Purple Cat')
   animals.forEach((animal,id)=>{
