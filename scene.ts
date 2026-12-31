@@ -53,7 +53,6 @@ function fibres(){
   fibreMap.wrapS=fibreMap.wrapT=T.RepeatWrapping
   return fibreMap
 }
-const whiteCatSuit=0xf795a9
 const plumage=(a:Animal)=>a==='Duck'||a==='Chicken'||a==='Penguin'||a==='Owl'
 type Limbed=Exclude<Animal,'Snake'>
 const hasCoat=(a:Animal):a is Exclude<Animal,'Snake'|'Frog'|'Elephant'|'Pig'>=>a!=='Snake'&&a!=='Frog'&&a!=='Elephant'&&a!=='Pig'
@@ -127,7 +126,7 @@ class Model {
     if(this.animal&&hasCoat(this.animal)){
       const a=this.animal
       const hair=!this.fabric&&(color===builds[a].fur||furColors.has(color))
-      const strength=hair?(a==='WhiteCat'?34:plumage(a)?112:166):0
+      const strength=hair?(plumage(a)?112:166):0
       g.setAttribute('coatWeight',new T.BufferAttribute(new Uint8Array(arr.length/3).fill(strength),1,true))
     }
     this.parts.push(g)
@@ -251,10 +250,9 @@ function forelimb(m:Model,animal:Limbed,side:number){
     return
   }
   if(animal==='WhiteCat'){
-    oval(whiteCatSuit,0,0,.26,.16,.16,.34)
-    oval(0xe28094,0,0,.49,.148,.144,.035)
+    oval(fur,0,0,.26,.16,.16,.34)
     m.add(new T.IcosahedronGeometry(1,3),fur,0,.013,.625,.15,.13,.15)
-    for(const j of [-1,0,1])oval(fur,.064*j,0,.693,.069,.082,.073)
+    for(const j of [-1,0,1])oval(fur,.082*j,.024,.743-.013*j*j,.051,.069,.063)
     return
   }
   oval(fur,-w*.22,0,.112,w,w,.229)
@@ -497,13 +495,15 @@ function animalFace(m:Model,animal:Limbed){
       p.setX(i,p.getX(i)*(1-.204*y+.104*y*y))
       p.setY(i,y*(1+.094*(1-y*y)))
     }
-    // Blend the original smooth normals with the facets of the widened jaw.
+    // Fade out facet shading towards the chin without changing its silhouette.
     const smooth=skull.attributes.normal.clone()
     skull.computeVertexNormals()
     const normals=skull.attributes.normal
+    const n=new T.Vector3(),radial=new T.Vector3()
     for(let i=0;i<normals.count;i++){
-      const n=new T.Vector3().fromBufferAttribute(normals,i)
-      n.lerp(new T.Vector3().fromBufferAttribute(smooth,i),.62).normalize()
+      const chin=T.MathUtils.smoothstep(-p.getY(i),.08,.42)
+      n.fromBufferAttribute(normals,i)
+      n.lerp(radial.fromBufferAttribute(smooth,i),.62+.38*chin).normalize()
       normals.setXYZ(i,n.x,n.y,n.z)
     }
     m.add(skull,fur,0,-.024,.145,.596,.471,.522)
@@ -730,12 +730,7 @@ function seatedBody(m:Model,animal:Limbed,coat:number){
     m.add(new T.IcosahedronGeometry(1,3),0xb2a8ac,0,.794,.047,width,.581,depth)
     m.add(new T.IcosahedronGeometry(1,3),0xfff1d6,0,.745,.266,.374,.485,.305)
   }else if(animal==='WhiteCat'){
-    m.add(new T.IcosahedronGeometry(1,3),whiteCatSuit,0,.767,.058,width,.456,.46)
-    const seam=new T.CatmullRomCurve3(Array.from({length:10},(_,i)=>{
-      const a=-1.06+.178*i
-      return new T.Vector3(0,.767+.456*Math.sin(a),.058+.46*Math.cos(a))
-    }))
-    m.add(new T.TubeGeometry(seam,12,.006,5,false),0xe37e94,0,0,0,1,1,1)
+    m.add(new T.IcosahedronGeometry(1,3),fur,0,.767,.058,width,.456,.46)
   }else if(bird){
     oval(fur,0,.848,0,width,.667,depth)
     const breast=animal==='Chicken'?0xee4e28:ivory
@@ -788,7 +783,7 @@ function seatedBody(m:Model,animal:Limbed,coat:number){
       oval(fur,s*.29,.327,.565,.223,.237,.19)
       for(const j of [-1,0,1])oval(0xe1d4ca,s*.29+j*.11,.222,.708,.068,.078,.045)
     }else if(animal==='WhiteCat'){
-      oval(whiteCatSuit,s*.318,.562,.308,.211,.245,.268,-s*.21)
+      oval(fur,s*.318,.562,.308,.211,.245,.268,-s*.21)
       // Keep the pads on the same tilted plane as the soles.
       const sole=(c:number,u:number,v:number,z:number,w:number,h:number,d:number)=>
         oval(c,s*(.318+u*.96+v*.28),.43+v*.96-u*.28,z,w,h,d,-s*.284)
