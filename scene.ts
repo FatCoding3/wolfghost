@@ -64,23 +64,37 @@ fluffyFaded.depthWrite=false
 for(const surface of [fluffy,fluffyFaded]){
   surface.onBeforeCompile=shader=>{
     shader.uniforms.fibres={value:fibres()}
+    shader.uniforms.penguinCream={value:new T.Color(0xfff1d6)}
     const varyings='varying vec4 vCoat; varying vec3 vAxis;\n'
     shader.vertexShader=varyings+'attribute float coatWeight;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
        vCoat=vec4(position,coatWeight);
        vAxis=normal;`)
-    shader.fragmentShader=varyings+'uniform sampler2D fibres;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader=varyings+'uniform sampler2D fibres; uniform vec3 penguinCream;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
        if(vCoat.w>0.0){
+         float weight=vCoat.w;
+         // The penguin cap uses the reserved maximum coat weight.
+         if(weight>0.99){
+           weight=112.0/255.0;
+           vec2 xy=vec2(abs(vCoat.x),vCoat.y);
+           float cheek=length((xy-vec2(.249,-.096))/vec2(.223,.33));
+           float chin=length((xy-vec2(0.,-.262))/vec2(.432,.197));
+           float overlap=max(.18-abs(cheek-chin),0.);
+           float edge=min(cheek,chin)-overlap*overlap/(4.*.18);
+           float feather=max(.085,fwidth(edge));
+           float mask=1.-smoothstep(1.-feather,1.+feather,edge);
+           if(vCoat.z>.108) diffuseColor.rgb=mix(diffuseColor.rgb,penguinCream,mask);
+         }
          vec3 p=vCoat.xyz*1.45;
          vec3 w=vAxis*vAxis;
          w*=w;
          w/=max(dot(w,vec3(1.0)),0.001);
          vec3 strokes=vec3(texture2D(fibres,p.zy).r,texture2D(fibres,p.xz).r,texture2D(fibres,p.xy).r);
          float grain=dot(strokes,w)-0.5;
-         diffuseColor.rgb*=1.0+vCoat.w*grain;
+         diffuseColor.rgb*=1.0+weight*grain;
        }`)
   }
 }
@@ -444,20 +458,9 @@ function hippoFace(m:Model){
   m.add(new T.TubeGeometry(smile,24,.009,6,false),0x603948,0,0,0,1,1,1)
 }
 function penguinFace(m:Model){
-  // Colour a single continuous surface so the cheeks wrap around the head.
-  const cap=builds.Penguin.fur
-  m.add(new T.SphereGeometry(1,80,48),cap,0,0,.108,.577,.524,.536)
-  const {position,color}=m.parts[0].attributes
-  const cream=new T.Color(0xfff1d6),tint=new T.Color()
-  for(let i=0;i<position.count;i++){
-    const x=Math.abs(position.getX(i)),y=position.getY(i)
-    if(position.getZ(i)<.108)continue
-    const cheek=Math.hypot((x-.249)/.223,(y+.096)/.33)
-    const chin=Math.hypot(x/.432,(y+.262)/.197)
-    const blend=1-T.MathUtils.smoothstep(Math.min(cheek,chin),.86,1.115)
-    tint.setHex(cap).lerp(cream,blend)
-    color.setXYZ(i,tint.r,tint.g,tint.b)
-  }
+  // Mark just the skull for per-pixel cheek shading, leaving eyes and beak plain.
+  m.add(new T.SphereGeometry(1,80,48),builds.Penguin.fur,0,0,.108,.577,.524,.536)
+  m.parts[0].attributes.coatWeight.array.fill(255)
   for(const side of [-1,1]){
     m.add(new T.SphereGeometry(1,16,12),0x211b29,side*.232,-.045,.602,.057,.069,.045,0,side*.37)
     m.add(ball(),0xfff9ed,side*.246-.012,-.023,.643+side*.004,.015,.016,.009)
