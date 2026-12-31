@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="144" height="144">
+  <title>Bị Mục sư giết bằng nước thánh</title>
+  <defs>
+    <linearGradient id="gem" x2="0" y2="1"><stop stop-color="#ccffff"/><stop offset="1" stop-color="#409dfa"/></linearGradient>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#ffe7b2"/><stop offset=".55" stop-color="#ad8053"/><stop offset="1" stop-color="#ffe7b2"/></linearGradient>
+    <radialGradient id="sky"><stop stop-color="#293f60"/><stop offset="1" stop-color="#0c172b"/></radialGradient>
+  </defs>
+  <g transform="translate(36 36)">
+    <circle r="35" fill="#091122"/>
+    <circle r="32" fill="url(#sky)" stroke="url(#rim)" stroke-width="2"/>
+    <path fill="#ffdc9d" d="M0-35 4-32 0-29-4-32ZM0 35 4 32 0 29-4 32ZM-35 0-32-4-29 0-32 4ZM35 0 32-4 29 0 32 4Z"/>
+    <path fill="url(#gem)" d="M0-24C-4-16-17-6-17 6a17 17 0 0 0 34 0C17-6 4-16 0-24Z"/>
+    <path fill="#10213d" d="M-3-9H3V-2H10V4H3V16H-3V4H-10V-2H-3Z"/>
+    <path fill="#fff5cf" d="M-15-18l1.4 5.6L-9-11l-4.6 1.4L-15-4l-1.4-5.6L-21-11l4.6-1.4ZM16-16l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+  </g>
+</svg>

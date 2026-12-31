@@ -72,6 +72,8 @@ export class Match {
   private dayEvents:NightEvent[]=[]
   private readers=new Set<number>()
   private spentWater=new Set<number>()
+  // These deaths are public immediately, independently of the dawn/dusk reports.
+  private instantDeaths:{day:number,night:boolean,target:number,kind:'holy-water'|'disconnected'|'heartbreak'|'shot',wolf?:boolean}[]=[]
   private waterResult?:{victim:number,wolf:boolean}
   private interrupted?:{phase:Phase,remaining:number,news:string,choices:Map<number,number>,skips:Set<number>,humans:number[]}
   private spentRevive=new Set<number>()
@@ -241,6 +243,13 @@ export class Match {
   private isSilenced(i:number){
     return this.alive[i]&&this.silenced.has(i)&&['Discussion','Nomination','Voting'].includes(this.phase)
   }
+  private eliminateNow(target:number,kind:'holy-water'|'disconnected'|'shot',wolf?:boolean){
+    const period={day:this.day,night:this.isNight}
+    this.linkedDeath=-1
+    this.eliminate(target,kind==='disconnected')
+    this.instantDeaths.push({...period,target,kind,wolf})
+    if(this.linkedDeath>=0)this.instantDeaths.push({...period,target:this.linkedDeath,kind:'heartbreak'})
+  }
   private eliminate(id:number,disconnect=false){
     if(!disconnect&&!this.officers.has(id)&&this.roles[id]==='Hunter')this.hunters.push(id)
     this.alive[id]=false
@@ -263,7 +272,7 @@ export class Match {
     this.absent.add(id)
     if(this.phase==='Reveal'){
       this.waitingForReady.delete(id)
-      this.eliminate(id,true)
+      this.eliminateNow(id,'disconnected')
       this.beginIfReady()
       return
     }
@@ -274,7 +283,7 @@ export class Match {
     if(this.phase==='Hunter shot'){
       const active=this.hunters[0]
       this.hunters=this.hunters.filter(h=>h!==id)
-      if(this.alive[id])this.eliminate(id,true)
+      if(this.alive[id])this.eliminateNow(id,'disconnected')
       if(active===id||!this.living.length)this.resolveDeaths(this.afterShots,this.news)
       return
     }
@@ -282,7 +291,7 @@ export class Match {
       this.advanceIfReady(humans)
       return
     }
-    this.eliminate(id,true)
+    this.eliminateNow(id,'disconnected')
     for(const [officer,prisoner] of this.prisoners){
       if(!this.alive[officer]||!this.alive[prisoner]){
         this.prisoners.delete(officer)
@@ -317,8 +326,7 @@ export class Match {
     this.spentWater.add(id)
     const wolf=this.wolf(target)
     const victim=wolf?target:id
-    this.linkedDeath=-1
-    this.eliminate(victim)
+    this.eliminateNow(victim,'holy-water',wolf)
     if(this.hunters.length){
       // A linked Hunter gets a shot before the interrupted daytime turn resumes.
       this.interrupted={phase:this.phase,remaining:Math.max(1,this.deadline-Date.now()),news:this.news,
@@ -368,14 +376,16 @@ export class Match {
     const hunter=this.hunters.shift()!
     if(target!=null){
       if(this.isNight)this.traces.add(pairKey(hunter,target))
-      this.eliminate(target)
-      if(this.hunters.includes(target))this.shotHunters.add(target)
-      if(!this.interrupted){
+      if(this.interrupted)this.eliminateNow(target,'shot')
+      else{
+        const priorLinkedDeath=this.linkedDeath
+        this.eliminate(target)
         const events=this.afterShots==='Night'?this.dayEvents:this.nightEvents
         events.push({kind:'shot',target})
-        if(this.linkedDeath>=0&&!events.some(e=>e.kind==='heartbreak'&&e.target===this.linkedDeath))
+        if(this.linkedDeath>=0&&this.linkedDeath!==priorLinkedDeath)
           events.push({kind:'heartbreak',target:this.linkedDeath})
       }
+      if(this.hunters.includes(target))this.shotHunters.add(target)
       this.news=translate('en','nameWasShot',this.names[target])
     }
     this.resolveDeaths(this.afterShots,this.news)
@@ -621,6 +631,7 @@ export class Match {
     const shooting=this.phase==='Hunter shot'
     return {
       phase:this.phase,day:this.day,nightStep:this.nightStep,token:this.token,
+      instantDeaths:[...this.instantDeaths],
       news:shooting?'':this.news,linkedDeath:shooting?-1:this.linkedDeath,waterResult:this.waterResult,
       dayEvents:this.phase==='Night'||finished(this.phase)?this.dayEvents:[],
       nightEvents:this.daytime()||finished(this.phase)||(shooting&&!this.isNight)?this.nightEvents:[],
@@ -790,6 +801,8 @@ export class Match {
     let news=translate('en','noMajority')
     if(leaders.length===1&&best>this.living.length/2){
       const id=leaders[0]
+      // An immediate death can end the last ballot without going through finishTurn.
+      this.linkedDeath=-1
       this.eliminate(id)
       this.dayEvents.push({kind:'hanged',target:id})
       if(this.linkedDeath>=0)this.dayEvents.push({kind:'heartbreak',target:this.linkedDeath})

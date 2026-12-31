@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Match,seats} from '../match.ts'
 import {startPlaying} from './start-playing.mjs'
-import {updateHistory} from '../history.ts'
+import {publicReports,updateHistory} from '../history.ts'
 
 function setup(){
   const g=new Match()
@@ -55,7 +55,7 @@ test('private Hunter notices stay local and the public report arrives after the 
   assert.deepEqual(updateHistory(rows,beforeShot,view(g,2)).map(r=>r.kind),['bite','shot','shot'])
 })
 
-test('holy water and no-majority results are remembered even without a report dialog',()=>{
+test('holy water and no-majority results are remembered',()=>{
   const g=setup()
   g.roles[4]='Priest'
   advance(g)
@@ -118,4 +118,68 @@ test('multiple attacks on a player share a single history entry',()=>{
   assert.equal(rows.length,1)
   assert.equal(rows[0].name,g.names[3])
   assert.deepEqual(rows[0].kinds,['bite','poison'])
+})
+
+test('holy water reports both outcomes with one icon, including a match-ending kill',()=>{
+  for(const wolf of [true,false]){
+    const g=setup()
+    g.roles[4]='Priest'
+    advance(g)
+    const before=view(g)
+    assert.ok(g.throwWater(4,wolf?0:6,g.token))
+    const after=view(g)
+    assert.equal(!!after.results,wolf)
+    const cards=publicReports(before,after)
+    assert.deepEqual(cards.map(c=>[c.kind,c.name,c.text]),[
+      ['holy-water',g.names[wolf?0:4],wolf?'holyWaterSuccess':'holyWaterFailure']
+    ])
+    assert.deepEqual(publicReports(after,view(g)),[])
+  }
+})
+
+test('holy water, a linked Hunter and a chain of shots each get one public card',()=>{
+  const g=setup()
+  g.roles[4]='Priest'
+  g.roles[5]='Hunter'
+  g.lovers=[4,2]
+  advance(g)
+  const before=view(g)
+  assert.ok(g.throwWater(4,6,g.token))
+  const first=view(g)
+  assert.deepEqual(publicReports(before,first).map(r=>r.kind),['holy-water','heartbreak'])
+  assert.ok(g.choose(2,5,g.token))
+  assert.ok(g.choose(5,6,g.token))
+  const after=view(g)
+  assert.deepEqual(publicReports(first,after).map(r=>[r.kind,r.name]),[['shot',g.names[5]],['shot',g.names[6]]])
+  assert.deepEqual(publicReports(after,view(g)),[])
+})
+
+test('a timeout and linked death get separate cards without replaying at dawn',()=>{
+  const g=setup()
+  g.lovers=[3,4]
+  const before=view(g)
+  g.disconnect(3,seats.filter(id=>id!==3))
+  const after=view(g)
+  assert.deepEqual(publicReports(before,after).map(r=>[r.kind,r.name,r.night]),[
+    ['disconnected',g.names[3],true],['heartbreak',g.names[4],true]
+  ])
+  g.disconnect(4,seats.filter(id=>id!==3&&id!==4))
+  assert.deepEqual(publicReports(after,view(g)),[])
+  advance(g)
+  assert.deepEqual(publicReports(after,view(g)).map(r=>r.kind),['quiet'])
+})
+
+test('ending a ballot with holy water keeps linked deaths out of the hanging report',()=>{
+  const g=setup()
+  g.roles[4]='Priest'
+  g.roles[7]='Werewolf'
+  g.lovers=[0,3]
+  advance(g)
+  g.nominees=[5,0]
+  g.accused=0
+  g.exileVotes.set(5,new Set(g.living))
+  g.enter('Voting','',30)
+  const before=view(g)
+  assert.ok(g.throwWater(4,0,g.token))
+  assert.deepEqual(publicReports(before,view(g)).map(r=>r.kind),['holy-water','heartbreak','hanged'])
 })

@@ -425,6 +425,7 @@ export const messages={
   webRtcUnavailable:'Trình duyệt không thể mở âm thanh WebRTC.',
   discussionPrompt:'Thảo luận và đề cử người bạn nghi là sói.',
   exileNameOrLetThemStay:'Treo cổ hay giữ {name} lại?',
+  connectionLost:'Mất kết nối',
   playerOffline:'{name} đã mất kết nối. Chờ kết nối lại trong 30 giây.',
   playerBack:'{name} đã kết nối lại.',
   playerTimedOut:'{name} đã bị loại do mất kết nối quá 30 giây.',

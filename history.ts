@@ -1,7 +1,7 @@
 import {inspectionIcon,type StatusIcon} from './skillIcons.ts'
 import type {View} from './match.ts'
 import {translate,type TextKey} from './i18n.ts'
-import {outcomes,reportCards,reportMessage,type NightEvent} from './nightEvents.ts'
+import {outcomes,reportCards,reportTitle,reportMessage,type NightEvent} from './nightEvents.ts'
 
 export type HistoryRow={
   day:number
@@ -24,29 +24,39 @@ export function hunterNotice(old:View,view:View){
   return (view.shotByHunter&&!old.shotByHunter)||(view.hunter>=0&&old.hunter<0&&!old.shotByHunter)
 }
 
-// The log stays on the receiving client. A repeated snapshot is not a new notice.
-export function updateHistory(rows:HistoryRow[],old:View,v:View):HistoryRow[]{
-  if(v.phase==='Lobby'||v.phase==='Reveal'||old.id!==v.id)return []
-  const added:HistoryRow[]=[]
-  const now={day:v.day,night:v.isNight}
-  const day=v.day-(v.phase==='Night'?1:0)
-  const dawn=v.nightEvents.length&&!old.nightEvents.length
-  const dusk=v.dayEvents.length&&!old.dayEvents.length
-  if(dawn||dusk){
-    for(const {kinds,target} of reportCards(dawn?v.nightEvents:v.dayEvents)){
+export type PublicReport=HistoryRow & {title:TextKey,color:string,kind:StatusIcon,instant?:boolean}
+export function publicReports(old:View,v:View){
+  const reports:PublicReport[]=[]
+  for(const {day,night,target,kind,wolf} of v.instantDeaths.slice(old.instantDeaths.length)){
+    const outcome=kind==='holy-water'
+      ? {title:'holyWater',message:wolf?'holyWaterSuccess':'holyWaterFailure',color:'#92ddff'} as const
+      : kind==='disconnected'
+        ? {title:'connectionLost',message:'playerTimedOut',color:'#ff9587'} as const
+        : outcomes[kind]
+    reports.push({day,night,kind,instant:true,title:outcome.title,color:outcome.color,text:outcome.message,name:v.names[target]})
+  }
+  for(const night of [true,false]){
+    const key=night?'nightEvents':'dayEvents'
+    if(!v[key].length||old[key].length&&old.day===v.day)continue
+    for(const {kinds,target} of reportCards(v[key])){
       const kind=kinds[0]
       const {message,causes}=reportMessage(kinds)
-      added.push({day:dawn?v.day:day,night:!!dawn,kind,kinds,text:message,causes,name:v.names[target]})
+      reports.push({day:v.day-(!night&&v.phase==='Night'?1:0),night,kind,kinds,text:message,causes,
+        title:reportTitle(kinds),color:outcomes[kind].color,name:v.names[target]})
     }
   }
+  return reports
+}
+
+// The log stays on the receiving client. A repeated snapshot is not a new notice.
+export function updateHistory(rows:HistoryRow[],old:View,v:View,reports=publicReports(old,v)):HistoryRow[]{
+  if(v.phase==='Lobby'||old.id!==v.id)return []
+  const added:HistoryRow[]=[...reports]
+  if(v.phase==='Reveal')return [...added,...(old.phase==='Reveal'?rows:[])]
+  const now={day:v.day,night:v.isNight}
+  const day=v.day-(v.phase==='Night'?1:0)
   if(v.news===translate('en','noMajority')&&v.news!==old.news)
     added.push({day,night:false,text:'noMajority'})
-  if(v.waterResult&&v.waterResult.victim!==old.waterResult?.victim){
-    const {wolf,victim}=v.waterResult
-    added.push({...now,text:wolf?'holyWaterSuccess':'holyWaterFailure',name:v.names[victim]})
-  }
-  if(v.linkedDeath>=0&&v.linkedDeath!==old.linkedDeath&&!dawn&&!dusk)
-    added.push({...now,kind:'heartbreak',text:outcomes.heartbreak.message,name:v.names[v.linkedDeath]})
   const partner=newPartner(old,v)
   if(partner)added.push({...now,private:true,kind:'couple',text:'fellInLove',name:v.names[partner.id]})
   if(hunterNotice(old,v))

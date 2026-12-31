@@ -13,6 +13,7 @@
   import TableButtons from './TableButtons.svelte'
   import Waiting from './Waiting.svelte'
   import Logo from './Logo.svelte'
+  import NightReport from './NightReport.svelte'
   import ResultBanner from './ResultBanner.svelte'
   import Game from './Game.svelte'
   import ChatSidebar from './ChatSidebar.svelte'
@@ -70,7 +71,7 @@
   $effect(applyPlayerLevels)
   let revealing=$derived(s.phase==='Reveal')
   let playing=$derived(!ui.menu&&!revealing&&!openRoom(s.phase))
-  let canLock=$derived(playing&&!ui.panel&&!ui.chatOpen)
+  let canLock=$derived(playing&&!ui.notificationOpen&&!ui.panel&&!ui.chatOpen)
   let requesting=false
   let cancelled=false
   function lockFailed(){
@@ -148,6 +149,7 @@
     if(cameraSteps[index])ui.settings.cameraDistance=cameraSteps[index]
   }
   function keydown(e:KeyboardEvent){
+    if(ui.notificationOpen)return
     if(e.key==='Escape'&&ui.chatOpen&&!e.isComposing){
       toggleChat()
       return
@@ -348,3 +350,4 @@
 {/if}
 <ResultBanner/>
 {#if ui.panel}<Panels/>{/if}
+{#if ui.notificationOpen}<NightReport/>{/if}

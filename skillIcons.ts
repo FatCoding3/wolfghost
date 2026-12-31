@@ -10,7 +10,7 @@ export function inspectionIcon(role:Role|'Undealt'){
     default:return 'notice'
   }
 }
-export type StatusIcon=NightEvent['kind']|ReturnType<typeof inspectionIcon>|'ballot'|'remedy'|'couple'
+export type StatusIcon=NightEvent['kind']|ReturnType<typeof inspectionIcon>|'holy-water'|'disconnected'|'ballot'|'remedy'|'couple'
 
 export function actionIcon(role:Role|'Undealt'):StatusIcon{
   switch(role){
@@ -18,6 +18,7 @@ export function actionIcon(role:Role|'Undealt'):StatusIcon{
     case 'Alpha Wolf':
     case 'Werewolf':return 'bite'
     case 'Guardian':return 'sparedBite'
+    case 'Priest':return 'holy-water'
     case 'Witch':return 'poison'
     case 'Hunter':return 'shot'
     case 'Serial Killer':return 'stab'

@@ -425,6 +425,7 @@ export const messages={
   webRtcUnavailable:'This browser could not open WebRTC audio.',
   discussionPrompt:'Discuss your suspicions and nominate a suspect.',
   exileNameOrLetThemStay:'Exile {name} or let them stay?',
+  connectionLost:'Connection lost',
   playerOffline:'{name} disconnected. Waiting 30 seconds for them to reconnect.',
   playerBack:'{name} reconnected.',
   playerTimedOut:'{name} was eliminated after 30 seconds offline.',

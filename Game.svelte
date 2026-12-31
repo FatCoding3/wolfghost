@@ -28,6 +28,7 @@
   })
   let openedBallot=$state<number>()
   $effect(()=>{
+    if(ui.notificationOpen)return
     if(s.potions?.askHeal&&!ui.panel){
       show('heal')
     }else if(canVote&&!ui.panel&&openedBallot!==s.token){
@@ -43,7 +44,7 @@
     show('confirm')
   }
   function act(){
-    if(ui.panel)return
+    if(ui.panel||ui.notificationOpen)return
     if(canPoint){
       if(pointTarget>=0||pointing!=null)point(pointTarget)
     }else if(enabled){
@@ -65,6 +66,7 @@
     act()
   }
   function rightClick(e:MouseEvent){
+    if(ui.notificationOpen)return
     if(ui.locked)e.preventDefault()
     if(e.button!==2||!secondary.length||!(e.target instanceof Element))return
     if(ui.panel==='ballot'){

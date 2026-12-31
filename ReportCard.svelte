@@ -20,7 +20,7 @@
     <div class="emblems">
       {#each icons as kind}<img alt="" src={statusIconUrl(kind)}/>{/each}
     </div>
-    <h2>{title}</h2>
+    <h2 id="report-title">{title}</h2>
     <p>{@render children()}</p>
     <div class="track"><div style:animation-duration={eventSeconds+'s'}></div></div>
   </div>
