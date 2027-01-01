@@ -30,10 +30,10 @@
   $effect(()=>{
     if(ui.notificationOpen)return
     if(s.potions?.askHeal&&!ui.panel){
-      show('heal')
+      show('heal',true)
     }else if(canVote&&!ui.panel&&openedBallot!==s.token){
       openedBallot=s.token
-      show('ballot')
+      show('ballot',true)
     }
   })
   function confirmSkill(){

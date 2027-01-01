@@ -5,7 +5,7 @@ import {statusIconUrl} from './statusIcons'
 import {nightBadges,outcomes,type NightEvent} from './nightEvents'
 import {winterSky} from './winter'
 import {createSightCheck} from './sight'
-import {bearing,Motion,nextSeat,selectable,type Gesture} from './controls'
+import {bearing,headYaw,Motion,nextSeat,selectable,type Gesture} from './controls'
 import {cameraBack,defaults,type Settings} from './settings'
 import {translate} from './i18n'
 import * as T from 'three'
@@ -1319,6 +1319,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
   let layout:number[]|undefined
   let desired=0,tilt=0,yaw=0,pitch=0,prev=0,last=-1
   let drag:number[]|undefined
+  let frontCamera=false
   let cursor:{x:number,y:number}|undefined
   let snapped=-1
   let motions=seats.map(()=>new Motion())
@@ -1349,6 +1350,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
     snapped=-1
     const speed=.002*prefs.sensitivity/100
     desired+=e.movementX*speed
+    if(frontCamera)desired=headYaw(desired)
     tilt=clamp(tilt-e.movementY*speed*(prefs.invertY?-1:1),.68)
   },listen)
   canvas.onpointerdown=e=>{
@@ -1369,8 +1371,13 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
     }
     cursor=undefined;snapped=-1
     desired=drag[2]+(drag[0]-e.clientX)*1.84*prefs.sensitivity/100/Math.max(470,innerWidth)
+    if(frontCamera){
+      desired=headYaw(desired)
+      drag[0]=e.clientX;drag[2]=desired
+    }
     tilt=clamp(drag[3]+(e.clientY-drag[1])/innerHeight*prefs.sensitivity/100*(prefs.invertY?-1:1),.68)
   }
+  window.addEventListener('blur',()=>{drag=undefined;cursor=undefined},listen)
   canvas.onlostpointercapture=()=>drag=undefined
   return {
     step(view:View,direction:-1|1){
@@ -1432,6 +1439,12 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
     render(ms:number,v:View,yaws:number[],pitches:number[],speechLevels:Uint8Array,menu:boolean,preview=-1,follow:number|null=null,showFront=false,lobbyName?:LobbyName,reportOpen=false,results?:ResultStage){
       const dt=Math.min(.06,(ms-prev)*.001),t=ms*.001
       prev=ms
+      const limitLook=follow===null&&prefs.cameraView==='Front view'
+      if(limitLook&&!frontCamera){
+        yaw=desired=headYaw(wrap(yaw))
+        drag=undefined
+      }
+      frontCamera=limitLook
       if(snapped>=0&&!selectable(v,snapped))snapped=-1
       if(snapped<0&&document.pointerLockElement===canvas){
         yaw=desired;pitch=tilt
@@ -1578,7 +1591,7 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
       }else if(front){
         // Follow the avatar's facing direction, leaving nods and shakes
         // independent of the camera so the player can see the gesture.
-        const facing=seatAngle+clamp(wrap(look),1.53)
+        const facing=seatAngle+headYaw(wrap(look))
         const elevation=Math.max(.08,Math.min(.72,.08+incline+Math.max(0,back-3.5)*.045))
         focus.copy(cam.position)
         // Frame the face below the phase banner at close range.
@@ -1658,13 +1671,13 @@ export function createScene(canvas:HTMLCanvasElement,onTarget:(i:number)=>void){
         const b=human?pitches[i]:Math.sin(t*1.28+i)*.095
         const motion=motions[i]
         if(dead){
-          animateSpirit(spirit,spiritGeometry.attributes.position,moving?motion:null,ms,i,clamp(a,1.53),b)
+          animateSpirit(spirit,spiritGeometry.attributes.position,moving?motion:null,ms,i,headYaw(a),b)
         }else{
           if(moving){
             const angle=motion.angle(ms)
             const nod=motion.kind==='nod'?angle:0
             const shake=motion.kind==='shake'?angle:0
-            rotation.setFromEuler(euler.set(-b+nod,-clamp(a+shake,1.53),-clamp(a*.076,.095),'YXZ'))
+            rotation.setFromEuler(euler.set(-b+nod,-headYaw(a,shake),-clamp(a*.076,.095),'YXZ'))
             head.quaternion.slerp(rotation,1-Math.exp(-(angle?34:14)*dt))
           }else head.quaternion.identity()
           head.position.y=1.72+(moving?Math.sin(t*2+i)*.014:0)

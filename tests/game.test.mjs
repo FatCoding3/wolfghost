@@ -127,7 +127,7 @@ test('language is local to each player and chat content stays intact',()=>{
   assert.equal(chatLine('en',line),'Ash: Chào cả làng! [Pack] Werewolf')
 })
 
-import {Motion,bearing,nextSeat,selectable} from '../controls.ts'
+import {Motion,headYaw,bearing,nextSeat,selectable} from '../controls.ts'
 test('arrows move one seat in either direction and skip invalid targets',()=>{
   const game=new Match()
   startPlaying(game)
@@ -167,6 +167,17 @@ test('taps accelerate the same gesture without restarting the swing',()=>{
   assert.equal(motion.play('shake',750),180)
   assert.equal(motion.angle(2000),0)
   assert.equal(motion.play('shake',2000),slow)
+})
+test('looking behind either shoulder still leaves room to shake and return',()=>{
+  const motion=new Motion()
+  const period=motion.play('shake',0)
+  for(const side of [-1,1]){
+    const look=side*Math.PI
+    const inward=motion.angle(period*(side===1?.75:.25))
+    assert.ok(Math.abs(headYaw(look,inward))<.5)
+    assert.equal(headYaw(look,-inward),side*1.53)
+    assert.equal(headYaw(look,motion.angle(period)),headYaw(look))
+  }
 })
 test('head shake swings 60 degrees each way while nod stays unchanged',()=>{
   const motion=new Motion()

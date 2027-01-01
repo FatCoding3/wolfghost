@@ -141,16 +141,16 @@ export function dismissPanel(){
   closePanel()
   if(cancel)point(-1)
 }
-export function show(panel:Panel){
+export function show(panel:Panel,keepChat=false){
   if(voice.pressed)press(false)
-  ui.chatOpen=false
+  if(!keepChat)ui.chatOpen=false
   if(panel==='settings')ui.settingsTab='General'
   ui.error='';ui.panel=panel
 }
 export function start(lobby=false){
   if(guest||pending||ui.watch||!openRoom(ui.view.phase))return
-  closePanel()
   if(ui.menu||game.phase!=='Lobby'){
+    closePanel()
     if(ui.menu&&lobby){voice.unlock();ui.hosting=true}
     const setup=ui.menu
       ? {durations:{...defaultDurations},bots:lobby?0:4,custom:null}
@@ -275,9 +275,7 @@ function receive(view:View){
     if(ui.menu||moved||view.phase==='Night'||view.isNight!==old.isNight||old.id!==view.id){
       ui.gesture=null;scene.reset(view);yaws.fill(0);pitches.fill(0)
     }
-    if(old.phase==='Lobby'&&view.phase!=='Lobby'&&ui.panel)closePanel()
-    if(view.phase==='Reveal'&&old.phase!=='Reveal')show('role')
-    if(old.phase==='Reveal'&&view.phase!=='Reveal'&&ui.panel==='role')closePanel()
+    if(old.phase==='Lobby'&&view.phase!=='Lobby'&&(ui.panel==='profile'||ui.panel==='setup'))closePanel()
     speechLevels.fill(0);outgoingLevels.fill(0)
   }
   if(ui.panel==='confirm'&&(old.token!==view.token||view.choice!=null||!view.targets.includes(ui.confirmTarget)))closePanel()
@@ -286,7 +284,7 @@ function receive(view:View){
   if(ui.panel==='ballot'&&(old.token!==view.token||view.choice!=null||!view.targets.includes(view.accused)))closePanel()
   if(ui.panel==='partnerRole'&&!view.partner)closePanel()
   if(ui.panel==='results'&&!view.results)closePanel()
-  if(view.results&&!old.results&&!ui.notifications.length&&!ui.panel)show('results')
+  if(view.results&&!old.results&&!ui.notifications.length&&!ui.panel)show('results',true)
   scene.customize(view)
   ui.view=view;ui.menu=false
   deadline=view.remaining?Date.now()+view.remaining:0
@@ -363,7 +361,7 @@ export function finishReport(){
   if(!card)return
   ui.notifications=remaining
   if(card.type==='public'&&card.readToken===ui.view.token)submit({readReport:true,token:card.readToken})
-  if(!ui.notifications.length&&ui.view.results&&!ui.panel)show('results')
+  if(!ui.notifications.length&&ui.view.results&&!ui.panel)show('results',true)
 }
 export function confirmReady(){
   if(ui.view.waitingForReady?.includes(ui.view.id))submit({ready:true,token:ui.view.token})

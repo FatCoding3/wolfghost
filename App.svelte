@@ -13,6 +13,7 @@
   import TableButtons from './TableButtons.svelte'
   import Waiting from './Waiting.svelte'
   import Logo from './Logo.svelte'
+  import RoleReveal from './RoleReveal.svelte'
   import NightReport from './NightReport.svelte'
   import ResultBanner from './ResultBanner.svelte'
   import Game from './Game.svelte'
@@ -85,11 +86,17 @@
   let resumeLook:'start'|'restore'|null=null
   function lockChanged(){
     requesting=false
+    const wasLocked=ui.locked
     ui.locked=document.pointerLockElement===canvas
     if(ui.locked){
-      resumeLook=playing&&!canLock?'restore':null
+      if(playing&&!canLock)resumeLook='restore'
       if(cancelled||!canLock)release()
-    }else restoreLook()
+      else resumeLook=null
+    }else{
+      // Some browsers drop the lock before dispatching window blur.
+      if(wasLocked&&playing&&!cancelled&&!document.hasFocus())resumeLook='restore'
+      restoreLook()
+    }
   }
   // Remember the lock before a modal takes focus. Restore only after it unmounts.
   $effect.pre(()=>{
@@ -101,6 +108,11 @@
       release()
     }
   })
+  function suspendLook(){
+    press(false)
+    if(playing&&(requesting||ui.locked||document.pointerLockElement===canvas))resumeLook='restore'
+    release()
+  }
   function restoreLook(){
     if(!canLock||!resumeLook||!document.hasFocus())return
     if(resumeLook==='start')resumeLook=null
@@ -148,9 +160,13 @@
     const index=cameraSteps.indexOf(ui.settings.cameraDistance)+Math.sign(e.deltaY)
     if(cameraSteps[index])ui.settings.cameraDistance=cameraSteps[index]
   }
+  function revealRole(dialog:HTMLDialogElement){
+    dialog.showModal()
+    return ()=>dialog.close()
+  }
   function keydown(e:KeyboardEvent){
-    if(ui.notificationOpen)return
-    if(e.key==='Escape'&&ui.chatOpen&&!e.isComposing){
+    if(ui.notificationOpen||revealing&&!ui.menu)return
+    if(e.key==='Escape'&&!ui.panel&&ui.chatOpen&&!e.isComposing){
       toggleChat()
       return
     }
@@ -215,7 +231,7 @@
 
 <ButtonLabel/>
 {#if playing}<PointerMarker/>{/if}
-<svelte:window onfocus={restoreLook} onwheel={zoom} onkeydown={keydown} onkeyup={e=>{if(e.key.toUpperCase()==='M')press(false)}} onblur={()=>{press(false);resumeLook=null;release()}}/>
+<svelte:window onfocus={restoreLook} onwheel={zoom} onkeydown={keydown} onkeyup={e=>{if(e.key.toUpperCase()==='M')press(false)}} onblur={suspendLook}/>
 <canvas bind:this={canvas} id="scene" aria-label={t('lookAroundTheCampfire')}></canvas>
 <div hidden={ui.panel==='results'} class={{home:ui.menu&&!ui.watch,lobby:!ui.menu&&lobby}}>
   {#if ui.watch}
@@ -350,4 +366,9 @@
 {/if}
 <ResultBanner/>
 {#if ui.panel}<Panels/>{/if}
+{#if revealing&&!ui.menu&&s.role!=='Undealt'}
+  <dialog {@attach revealRole} closedby="none" oncancel={e=>e.preventDefault()} aria-label={t('yourRole')}>
+    <RoleReveal role={s.role} otherRole={s.partner?.role}/>
+  </dialog>
+{/if}
 {#if ui.notificationOpen}<NightReport/>{/if}

@@ -21,6 +21,13 @@ export function nextSeat(view:View,current:number,step:-1|1){
   return -1
 }
 
+// Limit the resting pose first so looking behind never consumes the shake.
+export function headYaw(look:number,shake=0){
+  const limit=1.53
+  const resting=Math.max(-limit,Math.min(limit,look))
+  return Math.max(-limit,Math.min(limit,resting+shake))
+}
+
 export type Gesture='nod'|'shake'
 export const normalPeriod=560
 export const fastestPeriod=180
