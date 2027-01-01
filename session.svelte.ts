@@ -121,7 +121,8 @@ function enableSounds(){
   if(!window.AudioContext)return
   try{
     if(voice.context?.state!=='running')voice.unlock()
-    sounds??=soundscape(voice.context!,ui.settings)
+    if(sounds)sounds.resumeMusic()
+    else sounds=soundscape(voice.context!,ui.settings,ui.view)
   }catch{/* Audio can be unavailable on restricted devices. */}
 }
 function buttonSound(e:MouseEvent){
@@ -264,7 +265,7 @@ function publishWaiting(){
 function receive(view:View){
   const old=ui.view
   notifyChanges(old,view)
-  if(ui.menu||view.token!==old.token)sounds?.transition(view.phase)
+  if(ui.menu||view.token!==old.token||view.phase!==old.phase)sounds?.transition(view)
   else if((old.choice==null&&view.choice!=null)||view.couple.length>old.couple.length)sounds?.confirm()
   const moved=old.roster.join()!==view.roster.join()
   if(ui.menu||moved||view.token!==old.token||view.phase!==old.phase){
@@ -597,9 +598,9 @@ function enterWaiting(watch:WaitingView){
   }
   if(joining){ui.history=[];ui.notifications=[]}
   notifyChanges(joining?{...view,nightEvents:[],dayEvents:[],news:''}:old,view)
-  if(old.token!==view.token){
+  if(joining||old.token!==view.token||old.phase!==view.phase){
     speechLevels.fill(0)
-    if(!joining)sounds?.transition(view.phase)
+    sounds?.transition(view,!joining)
   }
   ui.view=view
   deadline=Date.now()+view.remaining
@@ -627,6 +628,7 @@ function returnToMenu(){
   resumeKey=''
   guest=undefined;disconnectMic();ui.watch=null;ui.outside=[]
   game=new Match();ui.view=game.view(0,[0],false)
+  sounds?.transition(ui.view,false)
   ui.menu=true;scene.reset();scene.customize(undefined,ui.profile);show('disconnected')
 }
 export function createLink(config:RTCConfiguration,done:(success:boolean)=>void,preferWaiting=false,rejoin?:Recovery){

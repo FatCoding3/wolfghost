@@ -128,3 +128,9 @@ Follow [the step-by-step setup guide in Vietnamese](relay/SETUP.md) to update th
 The Worker uses a SQLite-backed Durable Object for each room and a rate limit of 30 requests per minute per IP per operation per Cloudflare location. Up to 64 guest signaling sockets can wait or negotiate in each room. Short-lived socket tickets are single-use. The host password protects room creation. Anyone with an active room code can join and receive temporary TURN credentials even in the waiting room. Monitor usage separately because bandwidth charges may apply.
 
 The host checks TURN before displaying the code. TURN credentials are issued for four hours and refreshed for new connections as needed. Existing game connections do not renew credentials or migrate to another host. A waiting guest retries unexpected socket loss twice. A failed in-game connection still follows the normal disconnect rules.
+
+### Background music
+
+[Dark Forest](https://freemusicarchive.org/music/holiznacc0/retro-gamer-soundtrack/dark-forest/) plays in the lobby. [Creepy Piano 1](https://freemusicarchive.org/music/holiznacc0/background-music/creepy-piano-1/) plays during role reveal and daytime. [Creepy Piano 2](https://freemusicarchive.org/music/holiznacc0/background-music/creepy-piano-2/) plays at night. Each piano track resumes from its own position until the game returns to the lobby. All three tracks are by HoliznaCC0, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The game uses volume-adjusted MP3 versions.
+
+The dawn cue uses the supplied recording `nematoki-rooster-cry-173621.mp3` with the gain reduced by 13 dB.
